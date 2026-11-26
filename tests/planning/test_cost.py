@@ -47,6 +47,19 @@ class CalculateCostTests(TestCase):
 
         self.assertEqual(result, Cost("RUB", "fixed", 0, 0, 3, 0, (free_museum,)))
 
+    def test_fixed_places_keep_input_order_and_count_each_missing_price(self):
+        park = PlaceForCost(UUID(int=4), "Парк", None)
+        result = calculate_cost(
+            currency="RUB",
+            places=(park, self.museum, self.cafe, self.kremlin),
+            fixed_ids=frozenset({park.id, self.cafe.id, self.kremlin.id}),
+            active_count=3,
+        )
+
+        self.assertEqual(
+            result, Cost("RUB", "fixed", 500, 1500, 3, 2, (park, self.cafe, self.kremlin))
+        )
+
     def test_recalculates_after_participant_leaves(self):
         before = calculate_cost(
             currency="RUB", places=self.places, fixed_ids=self.fixed_ids, active_count=3
