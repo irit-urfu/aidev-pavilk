@@ -1,0 +1,22 @@
+{
+	"mcpServers": {
+		"figma-console": {
+			"type": "stdio",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"npx",
+				"-y",
+				"figma-console-mcp@1.46.0"
+			],
+			"timeout": 300,
+			"disabledTools": [],
+			"alwaysAllow": [
+				"figma_list_open_files",
+				"figma_get_status",
+				"figma_execute",
+				"figma_take_screenshot"
+			]
+		}
+	}
+}
