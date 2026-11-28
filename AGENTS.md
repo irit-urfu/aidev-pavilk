@@ -8,6 +8,12 @@
 - `docs/design.md` — часть 1 «Вид», часть 2 «Экраны» (задание на макет).
 - `docs/testing.md` — проверки и тестовые данные.
 
+## Расчёт стоимости в ДЗ 7
+
+- Требуется Python 3.12 или новее. Для окружения выполнить из корня `python -m venv .venv`. Сторонних зависимостей нет.
+- Команда модульных проверок в активированном окружении — `python -m unittest discover -s tests -v`. В PowerShell без активации — `.\.venv\Scripts\python.exe -m unittest discover -s tests -v`.
+- Начинать с [T-000](tasks/T-000.md), затем выполнять [T-001](tasks/T-001.md). Компонент вызывается из Python через `apps.planning.cost.calculate_cost`. Реализацию держать в `apps/planning/cost.py`, тесты — в `tests/planning/`.
+
 ## Дизайн и Figma
 
 - Макеты — в Figma, файл https://www.figma.com/design/LeGzFWh0LcMb6IbpAtNMrI/Планировщик-поездок---ДЗ-5 (fileKey `LeGzFWh0LcMb6IbpAtNMrI`), страница «Макет дз 5». Чужие страницы не трогать.
