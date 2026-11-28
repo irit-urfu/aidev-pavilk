@@ -20,3 +20,8 @@ class ValidateTitleTests(unittest.TestCase):
     def test_rejects_title_over_length_limit(self):
         with self.assertRaisesRegex(ValueError, "^Слишком длинное значение$"):
             validate_title("я" * 101)
+
+    def test_removes_tabs_and_newlines_from_edges(self):
+        self.assertEqual(validate_title("\tМузей ИЗО\n"), "Музей ИЗО")
+        with self.assertRaisesRegex(ValueError, "^Укажите название$"):
+            validate_title("\t\n")
