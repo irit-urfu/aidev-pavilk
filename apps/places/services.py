@@ -3,4 +3,9 @@
 
 def validate_title(title: str) -> str:
     """Вернуть название после проверки по ФТ-58."""
-    raise NotImplementedError("Проверка названия по ФТ-58 ещё не реализована")
+    title = title.strip()
+    if not title:
+        raise ValueError("Укажите название")
+    if len(title) > 100:
+        raise ValueError("Слишком длинное значение")
+    return title
