@@ -3,7 +3,6 @@ from functools import wraps
 
 from django.core.exceptions import RequestDataTooBig
 from django.http import HttpRequest, HttpResponse, JsonResponse
-from django.middleware.csrf import get_token
 from django.views.decorators.cache import never_cache
 
 from . import services
@@ -49,12 +48,6 @@ def read_fields(request: HttpRequest, expected: tuple[str, ...]) -> dict[str, st
     except (ValueError, RecursionError, RequestDataTooBig):
         pass
     raise services.AccountError("INVALID_INPUT", "Проверьте поля", 400)
-
-
-@never_cache
-def entry(request: HttpRequest) -> HttpResponse:
-    token = get_token(request)
-    return HttpResponse(f'<meta name="csrf-token" content="{token}">')
 
 
 @api_operation("POST")
