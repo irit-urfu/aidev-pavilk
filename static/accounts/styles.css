@@ -1,0 +1,135 @@
+:root {
+    color-scheme: light;
+    --page: #f7f1e4;
+    --surface: #fff;
+    --text: #25213a;
+    --muted: #5f596e;
+    --border: #ded3bf;
+    --control: #827a8d;
+    --accent: #453b80;
+    --highlight: #e9e4f6;
+    --gold: #f3dfad;
+    --error: #a1243e;
+    font: 16px/1.5 Inter, system-ui, sans-serif;
+    color: var(--text);
+    background: var(--page);
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+h1 { font-size: 1.5rem; line-height: 1.25; font-weight: 650; margin: 0 0 16px; }
+p { margin: 0; }
+a { color: var(--accent); }
+input, button { font: inherit; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.shell { width: min(100%, 720px); margin-inline: auto; padding-inline: 16px; }
+main.shell { padding-block: 24px; }
+.site-header { background: var(--surface); border-bottom: 1px solid var(--border); }
+.header-content {
+    display: flex;
+    gap: 12px;
+    justify-content: space-between;
+    align-items: center;
+    min-height: 68px;
+    padding-block: 10px;
+}
+
+.brand { display: inline-flex; align-items: center; gap: 8px; font-weight: 650; line-height: 1.18; }
+.brand-mark {
+    position: relative;
+    flex: 0 0 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: var(--highlight);
+    color: var(--accent);
+}
+.brand-mark::before {
+    content: "";
+    position: absolute;
+    inset: 15px 7px auto;
+    height: 2px;
+    background: currentColor;
+}
+.brand-mark i {
+    position: absolute;
+    top: 14px;
+    width: 4px;
+    height: 4px;
+    border-radius: 50%;
+    background: currentColor;
+}
+.brand-mark i:nth-child(1) { left: 5px; }
+.brand-mark i:nth-child(2) { left: 14px; }
+.brand-mark i:nth-child(3) {
+    left: 20px;
+    top: 11px;
+    width: 10px;
+    height: 10px;
+    border: 1px solid currentColor;
+    background: var(--gold);
+}
+.brand-mark i:nth-child(3)::after {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 1px;
+    width: 3px;
+    height: 5px;
+    border: solid currentColor;
+    border-width: 0 1px 1px 0;
+    transform: rotate(45deg);
+}
+
+.card { padding: 16px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+.account-panel { max-width: 440px; margin-inline: auto; }
+.account-nav { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 20px; }
+.account-nav a {
+    display: grid;
+    place-items: center;
+    min-height: 44px;
+    border-radius: 8px;
+    border: 1px solid var(--control);
+    text-align: center;
+    text-decoration: none;
+}
+.account-nav [aria-current] { color: var(--accent); background: var(--highlight); border-color: var(--accent); font-weight: 650; }
+form { display: grid; gap: 14px; }
+.field { display: grid; gap: 4px; }
+.field label { font-weight: 600; }
+.field input {
+    min-height: 44px;
+    min-width: 0;
+    width: 100%;
+    padding: 8px 10px;
+    color: var(--text);
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: 8px;
+}
+.field input[aria-invalid] { border-color: var(--error); }
+button {
+    min-height: 44px;
+    padding: 7px 12px;
+    color: var(--accent);
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: 8px;
+    cursor: pointer;
+}
+button.primary { color: var(--surface); background: var(--accent); border-color: var(--accent); font-weight: 650; }
+button:disabled { opacity: .75; cursor: wait; }
+.error { color: var(--error); }
+.field .error { font-size: .8125rem; }
+.notice, [data-form-error], [data-logout-error], [data-session-link] { margin-bottom: 12px; }
+.notice { padding: 8px 10px; background: var(--highlight); border-radius: 8px; }
+.profile { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.profile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.trip-state button { margin-top: 12px; }
+
+@media (min-width: 640px) {
+    .shell { padding-inline: 24px; }
+    main.shell { padding-block: 40px; }
+    .card { padding: 24px; }
+}

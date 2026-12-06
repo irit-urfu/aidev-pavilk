@@ -31,3 +31,41 @@
 
 ## Как выполнять и сдавать
 Ветка `labN` → коммиты → Pull request в `main`, в описании `Closes #<номер задачи>`. Сдано в срок, если PR открыт до срока (время GitHub). Подробно — https://ai-info.ru
+
+
+## Локальный запуск планировщика
+
+Нужны Python 3.12 или новее и PostgreSQL 14 или новее. Для отдельной базы разработки администратор PostgreSQL может создать роль и базу командами в `psql`:
+
+```sql
+CREATE ROLE trip_planner LOGIN CREATEDB;
+\password trip_planner
+CREATE DATABASE trip_planner OWNER trip_planner;
+```
+
+`CREATEDB` нужно локальной роли, с которой Django создаёт отдельную тестовую БД. На стенде выдайте приложению доступ к его базе и задайте `TRIP_PLANNER_ALLOWED_HOSTS` со списком адресов через запятую. Секреты передаются через окружение.
+
+Из корня репозитория в PowerShell 7:
+
+```powershell
+py -3 -m venv .venv
+$labPython = ".\.venv\Scripts\python.exe"
+& $labPython -m pip install -r requirements.txt
+
+$env:PGHOST = "127.0.0.1"
+$env:PGPORT = "5432"
+$env:PGDATABASE = "trip_planner"
+$env:PGUSER = "trip_planner"
+$env:PGPASSWORD = Read-Host "Пароль роли PostgreSQL" -MaskInput
+$env:TRIP_PLANNER_SECRET_KEY = & $labPython -c "import secrets; print(secrets.token_urlsafe(48))"
+$env:TRIP_PLANNER_DEBUG = "1"
+
+pg_isready -h $env:PGHOST -p $env:PGPORT
+& $labPython manage.py check
+& $labPython manage.py migrate
+& $labPython manage.py makemigrations --check --dry-run
+& $labPython manage.py test tests -v 2
+& $labPython manage.py runserver
+```
+
+При локальном запуске `runserver` выдаёт статику в режиме `TRIP_PLANNER_DEBUG=1`. Переменные окружения задаются в том же сеансе, где запускается приложение.
