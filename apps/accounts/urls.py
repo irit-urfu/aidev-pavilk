@@ -4,8 +4,8 @@ from . import views
 
 urlpatterns = [
     path("", views.entry),
-    path("api/v1/account/register", views.pending, name="account_register"),
-    path("api/v1/account/login", views.pending, name="account_login"),
-    path("api/v1/account/logout", views.pending, name="account_logout"),
-    path("api/v1/trips", views.pending, name="trip_list_api"),
+    path("api/v1/account/register", views.register, name="account_register"),
+    path("api/v1/account/login", views.login, name="account_login"),
+    path("api/v1/account/logout", views.logout, name="account_logout"),
+    path("api/v1/trips", views.trips, name="trip_list_api"),
 ]
