@@ -16,6 +16,29 @@ function showMessage(element, message) {
     element.hidden = !message;
 }
 
+function limitCharacters(input) {
+    const limit = Number(input.dataset.characterLimit);
+    const truncate = () => {
+        const characters = Array.from(input.value);
+        if (characters.length > limit) input.value = characters.slice(0, limit).join("");
+    };
+
+    input.addEventListener("beforeinput", (event) => {
+        if (event.isComposing || event.data === null) return;
+        const replacement = input.value.slice(0, input.selectionStart) + event.data
+            + input.value.slice(input.selectionEnd);
+        if (Array.from(replacement).length > limit) event.preventDefault();
+    });
+    input.addEventListener("input", (event) => {
+        if (!event.isComposing) truncate();
+    });
+    input.addEventListener("compositionend", truncate);
+}
+
+for (const input of document.querySelectorAll("[data-character-limit]")) {
+    limitCharacters(input);
+}
+
 const form = document.querySelector("[data-account-form]");
 if (form) {
     const errorNotice = document.querySelector("[data-form-error]");

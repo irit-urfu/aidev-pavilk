@@ -164,6 +164,14 @@ class AccountApiTests(TestCase):
         self.assertIn("no-store", stale.headers["Cache-Control"])
         self.assertEqual(post(self.client, LOGOUT).status_code, 204)
 
+    def test_logout_rejects_a_body_without_revoking_the_session(self):
+        self.assertEqual(register(self.client).status_code, 201)
+
+        response = post(self.client, LOGOUT, {"unexpected": True})
+
+        self.assert_error(response, 400, "INVALID_INPUT", "Проверьте поля")
+        self.assertEqual(self.client.get(TRIPS).status_code, 200)
+
     def test_missing_session_cannot_read_trips(self):
         self.assert_error(self.client.get(TRIPS), 401, "AUTH_REQUIRED", "Войдите снова")
 

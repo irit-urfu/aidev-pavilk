@@ -13,8 +13,8 @@ class AccountPageTests(TestCase):
         response = self.client.get("/?mode=register")
 
         self.assertContains(response, "Зарегистрироваться")
-        self.assertContains(response, 'maxlength="72"')
-        self.assertContains(response, 'maxlength="50"')
+        self.assertContains(response, 'data-character-limit="72"')
+        self.assertContains(response, 'data-character-limit="50"')
         self.assertIn(settings.CSRF_COOKIE_NAME, response.cookies)
 
     def test_guest_is_redirected_and_sign_in_message_is_shown(self):

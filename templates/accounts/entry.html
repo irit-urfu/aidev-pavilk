@@ -18,13 +18,13 @@
         </div>
         <div class="field">
             <label for="password">Пароль</label>
-            <input id="password" name="password" type="password" autocomplete="{% if registration %}new-password{% else %}current-password{% endif %}" maxlength="72" aria-describedby="password-error" required>
+            <input id="password" name="password" type="password" autocomplete="{% if registration %}new-password{% else %}current-password{% endif %}" data-character-limit="72" aria-describedby="password-error" required>
             <p id="password-error" class="error" hidden></p>
         </div>
         {% if registration %}
         <div class="field">
             <label for="name">Имя</label>
-            <input id="name" name="name" type="text" autocomplete="name" maxlength="50" aria-describedby="name-error" required>
+            <input id="name" name="name" type="text" autocomplete="name" data-character-limit="50" aria-describedby="name-error" required>
             <p id="name-error" class="error" hidden></p>
         </div>
         {% endif %}

@@ -36,16 +36,24 @@ def api_operation(method):
     return decorate
 
 
-def read_fields(request: HttpRequest, expected: tuple[str, ...]) -> dict[str, str]:
+def read_body(request: HttpRequest) -> bytes:
     try:
-        values = json.loads(request.body)
+        return request.body
+    except RequestDataTooBig:
+        raise services.AccountError("INVALID_INPUT", "Проверьте поля", 400) from None
+
+
+def read_fields(request: HttpRequest, expected: tuple[str, ...]) -> dict[str, str]:
+    body = read_body(request)
+    try:
+        values = json.loads(body)
         if isinstance(values, dict) and all(isinstance(values.get(key), str) for key in expected):
             fields = {key: values[key] for key in expected}
             if all("\x00" not in value for value in fields.values()):
                 for value in fields.values():
                     value.encode("utf-8")
                 return fields
-    except (ValueError, RecursionError, RequestDataTooBig):
+    except (ValueError, RecursionError):
         pass
     raise services.AccountError("INVALID_INPUT", "Проверьте поля", 400)
 
@@ -67,6 +75,8 @@ def login(request: HttpRequest) -> JsonResponse:
 
 @api_operation("POST")
 def logout(request: HttpRequest) -> HttpResponse:
+    if read_body(request):
+        raise services.AccountError("INVALID_INPUT", "Проверьте поля", 400)
     request.session.flush()
     return HttpResponse(status=204)
 
