@@ -208,6 +208,8 @@ if (tripForm) {
         }
     });
 
+    save.disabled = false;
+
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) window.location.reload();
     });
