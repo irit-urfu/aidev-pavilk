@@ -25,8 +25,7 @@ if (invitation) {
             const response = await fetch(window.location.pathname, {cache: "no-store"});
             const target = new URL(response.url);
             if (response.redirected && target.origin === window.location.origin
-                && target.pathname.startsWith(invitation.dataset.trips + "/")
-                && target.pathname.endsWith("/members")) {
+                && target.pathname.startsWith(invitation.dataset.trips + "/")) {
                 openTrip(target.pathname);
                 return true;
             }
@@ -54,7 +53,7 @@ if (invitation) {
             const response = await postJson(invitation.dataset.join);
             if (response.ok) {
                 const {trip_id: tripId} = await response.json();
-                openTrip(`${invitation.dataset.trips}/${encodeURIComponent(tripId)}/members`);
+                openTrip(`${invitation.dataset.trips}/${encodeURIComponent(tripId)}`);
                 return;
             }
             if (response.status === 401) {

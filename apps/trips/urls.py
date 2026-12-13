@@ -1,18 +1,12 @@
 from django.urls import path
-from django.http import JsonResponse
-from django.views.decorators.cache import never_cache
 
-from . import pages, views
-
-
-@never_cache
-def pending_mvp(request, **kwargs):
-    return JsonResponse({"error": {"code": "NOT_IMPLEMENTED", "message": "Действие недоступно"}}, status=501)
+from . import pages, views, workspace_api
 
 
 urlpatterns = [
     path("trips", pages.trip_list, name="trip_list"),
     path("trips/new", pages.trip_form, name="trip_new"),
+    path("trips/<uuid:trip_id>", pages.workspace, name="trip_workspace"),
     path("trips/<uuid:trip_id>/edit", pages.trip_form, name="trip_edit"),
     path("trips/<uuid:trip_id>/members", pages.trip_members, name="trip_members"),
     path("invitations/<str:token>", pages.invitation, name="invitation"),
@@ -28,13 +22,13 @@ urlpatterns = [
     ),
     path("api/v1/invitations/<str:token>", views.invitation_preview, name="invitation_api"),
     path("api/v1/invitations/<str:token>/join", views.invitation_join, name="invitation_join_api"),
-    path("api/v1/trips/<uuid:trip_id>/places", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/places/<uuid:place_id>", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/cost", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/polls", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/polls/latest", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/results", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/close", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/places/<uuid:place_id>/my-vote", pending_mvp),
-    path("api/v1/trips/<uuid:trip_id>/fixation", pending_mvp),
+    path("api/v1/trips/<uuid:trip_id>/places", workspace_api.place_collection),
+    path("api/v1/trips/<uuid:trip_id>/places/<uuid:place_id>", workspace_api.place_detail),
+    path("api/v1/trips/<uuid:trip_id>/cost", workspace_api.cost),
+    path("api/v1/trips/<uuid:trip_id>/polls", workspace_api.start_poll),
+    path("api/v1/trips/<uuid:trip_id>/polls/latest", workspace_api.latest_poll),
+    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/results", workspace_api.poll_results),
+    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/close", workspace_api.close_poll),
+    path("api/v1/trips/<uuid:trip_id>/polls/<uuid:poll_id>/places/<uuid:place_id>/my-vote", workspace_api.put_vote),
+    path("api/v1/trips/<uuid:trip_id>/fixation", workspace_api.fixation),
 ]

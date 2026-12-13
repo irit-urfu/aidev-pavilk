@@ -21,6 +21,7 @@
                 {% if trip.role == "owner" %}<a href="{% url 'trip_edit' trip_id %}">Редактировать поездку</a>{% endif %}
             </div>
             {% if trip.destination %}<p>{{ trip.destination }}</p>{% endif %}
+            {% include "trips/tabs.html" with member_tab=True %}
         </div>
         <h2>Участники</h2>
         <div class="loading-bars" data-members-loading role="status">

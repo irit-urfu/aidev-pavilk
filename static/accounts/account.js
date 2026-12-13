@@ -112,7 +112,7 @@ if (tripList) {
         const owner = trip.role === "owner";
         const tripPath = `/trips/${encodeURIComponent(trip.id)}`;
         const title = document.createElement("a");
-        title.href = tripPath + (owner ? "/edit" : "/members");
+        title.href = tripPath;
         title.textContent = trip.title;
         const role = document.createElement("span");
         role.className = "trip-role";
@@ -123,14 +123,6 @@ if (tripList) {
             const period = document.createElement("p");
             period.textContent = dates.map((date) => date.split("-").reverse().join(".")).join(" – ");
             item.append(period);
-        }
-        if (owner) {
-            const members = document.createElement("a");
-            members.href = tripPath + "/members";
-            members.textContent = "Участники";
-            members.setAttribute("aria-label", `Участники: ${trip.title}`);
-            members.className = "trip-card-action";
-            item.append(members);
         }
         return item;
     }

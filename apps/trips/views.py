@@ -6,6 +6,7 @@ from django.urls import reverse
 
 from apps.accounts.services import AccountError, record_activity, require_user
 from apps.accounts.views import api_operation, read_body
+from apps.voting.services import remove_user_votes
 
 from . import services
 
@@ -32,13 +33,18 @@ def trip_collection(request: HttpRequest) -> JsonResponse:
     return response
 
 
-@api_operation("GET", "PATCH", handle_unexpected=True)
-def trip_detail(request: HttpRequest, trip_id: str) -> JsonResponse:
+@api_operation("GET", "PATCH", "DELETE", handle_unexpected=True)
+def trip_detail(request: HttpRequest, trip_id: str) -> HttpResponse:
     user_id = require_user(request)
     try:
         identifier = UUID(trip_id)
     except ValueError:
         raise AccountError("RESOURCE_NOT_FOUND", "Поездка не найдена", 404) from None
+    if request.method == "DELETE":
+        _require_empty_body(request)
+        services.delete_trip(identifier, user_id)
+        record_activity(request)
+        return HttpResponse(status=204)
     if request.method == "PATCH":
         result = services.update_trip(identifier, user_id, _read_trip_fields(request))
     else:
@@ -87,7 +93,7 @@ def trip_members(request: HttpRequest, trip_id: UUID) -> JsonResponse:
 def trip_leave(request: HttpRequest, trip_id: UUID) -> HttpResponse:
     user_id = require_user(request)
     _require_empty_body(request)
-    services.leave_trip(trip_id, user_id)
+    services.leave_trip(trip_id, user_id, remove_user_votes)
     record_activity(request)
     return HttpResponse(status=204)
 
@@ -96,6 +102,6 @@ def trip_leave(request: HttpRequest, trip_id: UUID) -> HttpResponse:
 def trip_exclude(request: HttpRequest, trip_id: UUID, user_id: UUID) -> JsonResponse:
     owner_id = require_user(request)
     _require_empty_body(request)
-    result = services.exclude_member(trip_id, owner_id, user_id)
+    result = services.exclude_member(trip_id, owner_id, user_id, remove_user_votes)
     record_activity(request)
     return JsonResponse(result)

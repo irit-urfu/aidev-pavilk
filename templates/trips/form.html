@@ -29,8 +29,8 @@
         <form action="{% if trip_id %}{% url 'trip_detail_api' trip_id %}{% else %}{% url 'trip_list_api' %}{% endif %}"
               method="post" novalidate data-trip-form
               data-method="{% if trip_id %}PATCH{% else %}POST{% endif %}"
-              data-list="{% url 'trip_list' %}" data-collection="{% url 'trip_list_api' %}"
-              data-entry="{% url 'account_entry' %}"{% if trip_id %} hidden{% endif %}>
+              data-list="{% if trip_id %}{% url 'trip_workspace' trip_id %}{% else %}{% url 'trip_list' %}{% endif %}" data-collection="{% url 'trip_list_api' %}"
+              data-entry="{% url 'account_entry' %}" data-after-delete="{% url 'trip_list' %}"{% if trip_id %} hidden{% endif %}>
             <div class="field">
                 <label for="trip-title">Название</label>
                 <input id="trip-title" name="title" required data-character-limit="100" aria-describedby="trip-title-error">
@@ -61,7 +61,18 @@
                 <p id="trip-currency-error" class="error" hidden></p>
             </div>
             <button class="primary" type="submit">Сохранить</button>
+            {% if trip_id %}<button type="button" data-delete-trip>Удалить поездку</button>{% endif %}
         </form>
+        {% if trip_id %}
+            <dialog class="card workspace-dialog" data-delete-dialog aria-labelledby="delete-trip-title">
+                <h2 id="delete-trip-title" data-delete-title></h2>
+                <p class="error" data-delete-error role="alert" hidden></p>
+                <div class="trip-actions">
+                    <button type="button" data-delete-cancel>Отмена</button>
+                    <button class="primary" type="button" data-delete-confirm>Удалить</button>
+                </div>
+            </dialog>
+        {% endif %}
     {% endif %}
 </section>
 {% endblock %}

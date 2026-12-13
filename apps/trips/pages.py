@@ -73,6 +73,20 @@ def trip_members(request: HttpRequest, trip_id: UUID) -> HttpResponse:
 
 @never_cache
 @require_GET
+def workspace(request: HttpRequest, trip_id: UUID) -> HttpResponse:
+    account = page_account(request)
+    if account is None:
+        return redirect("/?reason=auth")
+    try:
+        trip = services.read_trip(trip_id, account.id)
+    except AccountError as error:
+        return render(request, "trips/workspace.html", {"account": account, "error": str(error)}, status=error.status)
+    record_activity(request)
+    return render(request, "trips/workspace.html", {"account": account, "trip": trip, "trip_id": trip_id})
+
+
+@never_cache
+@require_GET
 def invitation(request: HttpRequest, token: str) -> HttpResponse:
     account = page_account(request)
     try:
@@ -84,7 +98,7 @@ def invitation(request: HttpRequest, token: str) -> HttpResponse:
     else:
         if member_trip is not None:
             record_activity(request)
-            response = redirect("trip_members", trip_id=member_trip)
+            response = redirect("trip_workspace", trip_id=member_trip)
         else:
             response = render(request, "trips/invitation.html", {
                 "account": account, "title": title, "token": token,

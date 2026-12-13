@@ -1,4 +1,4 @@
-from dataclasses import asdict
+from contextlib import contextmanager
 from datetime import date
 from uuid import UUID
 
@@ -7,7 +7,8 @@ from django.db.models import Exists, OuterRef
 
 from apps.accounts.services import AccountError
 from apps.places.services import validate_title
-from apps.planning.cost import calculate_cost
+from apps.planning.models import FixedPlace
+from apps.planning.services import cost_response, fixed_ids
 
 from .invite_tokens import valid_invite_token
 from .models import Currency, Membership, Role, Status, Trip
@@ -95,7 +96,7 @@ def _validate(values: dict, current: Trip | None = None) -> dict:
     return parsed
 
 
-def _describe(trip: Trip, role: str) -> dict:
+def _describe(trip: Trip, role: str, is_fixed: bool = False) -> dict:
     return {
         "id": str(trip.id),
         "title": trip.title,
@@ -105,7 +106,7 @@ def _describe(trip: Trip, role: str) -> dict:
         "currency": trip.currency,
         "created_at": trip.created_at.isoformat(),
         "role": role,
-        "is_fixed": False,
+        "is_fixed": is_fixed,
     }
 
 
@@ -113,14 +114,15 @@ def list_trips(user_id: UUID) -> list[dict]:
     memberships = (
         Membership.objects.filter(user_id=user_id, status=Status.ACTIVE)
         .select_related("trip")
+        .annotate(is_fixed=Exists(FixedPlace.objects.filter(trip_id=OuterRef("trip_id"))))
         .order_by("-trip__created_at", "-trip_id")
     )
-    return [_describe(member.trip, member.role) for member in memberships]
+    return [_describe(member.trip, member.role, member.is_fixed) for member in memberships]
 
 
 def read_trip(trip_id: UUID, user_id: UUID) -> dict:
     member = _require_membership(trip_id, user_id)
-    return _describe(member.trip, member.role)
+    return _describe(member.trip, member.role, member.is_fixed)
 
 
 def _active_memberships(trip_id: UUID):
@@ -132,7 +134,11 @@ def active_count(trip_id: UUID) -> int:
 
 
 def _require_membership(trip_id: UUID, user_id: UUID) -> Membership:
-    member = _active_memberships(trip_id).filter(user_id=user_id).select_related("trip").first()
+    member = (
+        _active_memberships(trip_id).filter(user_id=user_id).select_related("trip")
+        .annotate(is_fixed=Exists(FixedPlace.objects.filter(trip_id=OuterRef("trip_id"))))
+        .first()
+    )
     if member is None:
         raise _denied()
     return member
@@ -152,10 +158,13 @@ def _locked_trip(trip_id: UUID) -> Trip:
     return trip
 
 
-def _current_cost(trip: Trip) -> dict:
-    return asdict(calculate_cost(
-        currency=trip.currency, places=(), fixed_ids=frozenset(), active_count=active_count(trip.id),
-    ))
+@contextmanager
+def trip_access(trip_id: UUID, user_id: UUID, *, owner: bool = False):
+    """Hold the trip lock through membership checks, dependent reads and writes."""
+    with transaction.atomic():
+        trip = _locked_trip(trip_id)
+        member = _require_owner(trip_id, user_id) if owner else _require_membership(trip_id, user_id)
+        yield trip, member.role
 
 
 @transaction.atomic
@@ -176,7 +185,13 @@ def update_trip(trip_id: UUID, user_id: UUID, values: dict) -> dict:
     if changes:
         trip.save(update_fields=changes.keys())
 
-    return {"trip": _describe(trip, Role.OWNER), "cost": _current_cost(trip)}
+    cost = cost_response(trip_id)
+    return {"trip": _describe(trip, Role.OWNER, cost["basis"] == "fixed"), "cost": cost}
+
+
+def delete_trip(trip_id: UUID, user_id: UUID) -> None:
+    with trip_access(trip_id, user_id, owner=True) as (trip, _):
+        trip.delete()
 
 
 def owner_invite_token(trip_id: UUID, user_id: UUID) -> str:
@@ -247,18 +262,20 @@ def read_members(trip_id: UUID, user_id: UUID) -> list[dict]:
 
 
 @transaction.atomic
-def leave_trip(trip_id: UUID, user_id: UUID) -> None:
+def leave_trip(trip_id: UUID, user_id: UUID, remove_votes) -> None:
     _locked_trip(trip_id)
     member = _require_membership(trip_id, user_id)
     if member.role == Role.OWNER:
         raise _owner_cannot_leave()
     member.status = Status.LEFT
     member.save(update_fields=["status"])
+    if not fixed_ids(trip_id):
+        remove_votes(trip_id, user_id)
 
 
 @transaction.atomic
-def exclude_member(trip_id: UUID, owner_id: UUID, target_id: UUID) -> dict:
-    trip = _locked_trip(trip_id)
+def exclude_member(trip_id: UUID, owner_id: UUID, target_id: UUID, remove_votes) -> dict:
+    _locked_trip(trip_id)
     _require_owner(trip_id, owner_id)
     member = Membership.objects.filter(trip_id=trip_id, user_id=target_id).first()
     if member is None or member.status == Status.LEFT:
@@ -268,4 +285,6 @@ def exclude_member(trip_id: UUID, owner_id: UUID, target_id: UUID) -> dict:
     if member.status != Status.EXCLUDED:
         member.status = Status.EXCLUDED
         member.save(update_fields=["status"])
-    return {"members": _describe_members(_active_memberships(trip_id)), "cost": _current_cost(trip)}
+        if not fixed_ids(trip_id):
+            remove_votes(trip_id, target_id)
+    return {"members": _describe_members(_active_memberships(trip_id)), "cost": cost_response(trip_id)}

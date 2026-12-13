@@ -67,7 +67,71 @@ if (tripForm) {
 
     if (editing) {
         loadError.querySelector("[data-trip-retry]").addEventListener("click", loadTrip);
+        setupDelete();
         loadTrip();
+    }
+
+    function setupDelete() {
+        const dialog = document.querySelector("[data-delete-dialog]");
+        const errorNotice = dialog.querySelector("[data-delete-error]");
+        const confirm = dialog.querySelector("[data-delete-confirm]");
+        const cancel = dialog.querySelector("[data-delete-cancel]");
+        let checkOnly = false;
+        tripForm.querySelector("[data-delete-trip]").addEventListener("click", () => {
+            dialog.querySelector("[data-delete-title]").textContent =
+                `Удалить поездку «${loadedTrip.title}»?`;
+            showMessage(errorNotice, "");
+            dialog.showModal();
+        });
+        cancel.addEventListener("click", () => dialog.close());
+        dialog.addEventListener("cancel", (event) => {
+            if (confirm.disabled) event.preventDefault();
+        });
+
+        async function reconcile() {
+            try {
+                const state = await read(tripForm.action);
+                if (!state) {
+                    if (!navigating) window.location.replace(tripForm.dataset.afterDelete);
+                    return;
+                }
+                checkOnly = false;
+                useTrip(state);
+            } catch {
+                checkOnly = true;
+            }
+            showMessage(errorNotice, saveError);
+        }
+
+        confirm.addEventListener("click", async () => {
+            if (confirm.disabled) return;
+            confirm.disabled = true;
+            cancel.disabled = true;
+            showMessage(errorNotice, "");
+            try {
+                if (checkOnly) {
+                    await reconcile();
+                    return;
+                }
+                const response = await sendJson(tripForm.action, "DELETE");
+                if (response.ok) {
+                    window.location.replace(tripForm.dataset.afterDelete);
+                } else if (response.status === 401) {
+                    window.location.replace(signedOut);
+                } else if (response.status >= 500) {
+                    await reconcile();
+                } else {
+                    const {error} = await response.json();
+                    showMessage(errorNotice, error.message);
+                }
+            } catch {
+                await reconcile();
+            } finally {
+                confirm.textContent = checkOnly ? "Повторить" : "Удалить";
+                confirm.disabled = false;
+                cancel.disabled = false;
+            }
+        });
     }
 
     async function refreshState() {

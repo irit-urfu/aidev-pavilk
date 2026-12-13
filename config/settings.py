@@ -15,6 +15,9 @@ INSTALLED_APPS = [
     "django.contrib.staticfiles",
     "apps.accounts",
     "apps.trips",
+    "apps.places",
+    "apps.voting",
+    "apps.planning",
 ]
 
 MIDDLEWARE = [

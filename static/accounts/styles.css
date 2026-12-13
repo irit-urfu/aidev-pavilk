@@ -144,7 +144,28 @@ button:disabled { opacity: .75; cursor: wait; }
 .trip-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .trip-list li a { overflow-wrap: anywhere; font-weight: 650; }
 .trip-list li p, .trip-role { color: var(--muted); }
-.trip-card-action { grid-column: 1 / -1; width: fit-content; }
+.workspace-heading { margin-bottom: 16px; }
+.workspace-heading h1 { overflow-wrap: anywhere; }
+.workspace-tabs { margin-top: 12px; }
+.workspace-tabs a { display: inline-flex; align-items: center; padding: 8px; min-height: 44px; }
+.workspace-tabs a[aria-current] { background: var(--highlight); border-radius: 8px; font-weight: 650; }
+[data-workspace-alert] { margin: 12px 0; }
+[data-workspace-retry] { margin-bottom: 12px; }
+.workspace-stack { display: grid; gap: 12px; }
+.workspace-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
+.workspace-body { overflow-wrap: anywhere; }
+.workspace-body h2, .workspace-body h3 { margin: 0; }
+.workspace-body > * + * { margin-top: 10px; }
+.workspace-body li + li { margin-top: 8px; }
+.workspace-price, .workspace-meta { color: var(--muted); }
+.workspace-mark { display: inline-block; padding: 3px 8px; border-radius: 6px; background: var(--highlight); }
+.workspace-body textarea { min-height: 100px; width: 100%; padding: 8px; font: inherit; border: 1px solid var(--control); border-radius: 8px; }
+.workspace-body textarea[aria-invalid] { border-color: var(--error); }
+.workspace-body label input[type="checkbox"] { width: auto; min-height: 0; margin-right: 8px; }
+.workspace-body button[aria-pressed="true"] { color: white; background: var(--accent); }
+.workspace-dialog { width: min(calc(100% - 32px), 460px); }
+.workspace-dialog::backdrop { background: #25213a70; }
+.workspace-description { white-space: pre-wrap; }
 .trip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .member-list { list-style: none; padding: 0; display: grid; gap: 8px; }
 .member-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
