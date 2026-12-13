@@ -9,6 +9,7 @@ if (tripForm) {
     const fields = [...tripForm.querySelectorAll("input, select")];
     const loading = document.querySelector("[data-trip-loading]");
     const loadError = document.querySelector("[data-trip-load-error]");
+    const saveLabel = save.textContent;
     let loadedTrip;
     let uncertain = false;
     let navigating = false;
@@ -17,6 +18,19 @@ if (tripForm) {
         if (message) input.setAttribute("aria-invalid", "true");
         else input.removeAttribute("aria-invalid");
         showMessage(document.getElementById(input.getAttribute("aria-describedby")), message);
+    }
+
+    function fieldValue(input) {
+        return input.value || (input.name === "title" ? "" : null);
+    }
+
+    function useTrip(trip) {
+        for (const field of fields) {
+            if (!loadedTrip || fieldValue(field) === loadedTrip[field.name]) {
+                field.value = trip[field.name] ?? "";
+            }
+        }
+        loadedTrip = trip;
     }
 
     async function read(url) {
@@ -42,8 +56,7 @@ if (tripForm) {
         try {
             const trip = await read(tripForm.action);
             if (!trip) return;
-            loadedTrip = trip;
-            for (const field of fields) field.value = trip[field.name] ?? "";
+            useTrip(trip);
             tripForm.hidden = false;
         } catch {
             loadError.hidden = false;
@@ -60,6 +73,12 @@ if (tripForm) {
     async function refreshState() {
         try {
             const state = await read(editing ? tripForm.action : tripForm.dataset.collection);
+            if (state && editing) {
+                useTrip(state);
+            } else if (state) {
+                navigating = true;
+                window.location.replace(tripForm.dataset.list + "?reason=save");
+            }
             return Boolean(state);
         } catch {
             return false;
@@ -87,10 +106,7 @@ if (tripForm) {
                 return;
             }
 
-            const values = Object.fromEntries(fields.map((input) => [
-                input.name,
-                !input.value && input.name !== "title" ? null : input.value,
-            ]));
+            const values = Object.fromEntries(fields.map((input) => [input.name, fieldValue(input)]));
             const changes = editing
                 ? Object.fromEntries(Object.entries(values).filter(([name, value]) => value !== loadedTrip[name]))
                 : values;
@@ -121,7 +137,10 @@ if (tripForm) {
             uncertain = !(await refreshState());
             if (!navigating && !tripForm.hidden) showMessage(notice, saveError);
         } finally {
-            if (!navigating) save.disabled = false;
+            if (!navigating) {
+                save.disabled = false;
+                save.textContent = uncertain ? "Повторить" : saveLabel;
+            }
         }
     });
 

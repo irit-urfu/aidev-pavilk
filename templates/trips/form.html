@@ -12,7 +12,11 @@
         <p class="error" role="alert">{{ error }}</p>
     {% else %}
         {% if trip_id %}
-            <p data-trip-loading role="status">Загрузка поездки…</p>
+            <div data-trip-loading class="loading-bars" role="status">
+                <span class="visually-hidden">Загрузка поездки…</span>
+                <span aria-hidden="true"></span><span aria-hidden="true"></span>
+                <span aria-hidden="true"></span><span aria-hidden="true"></span>
+            </div>
             <div data-trip-load-error hidden>
                 <p class="error" role="alert">Не удалось загрузить. Проверьте интернет</p>
                 <button type="button" data-trip-retry>Повторить</button>

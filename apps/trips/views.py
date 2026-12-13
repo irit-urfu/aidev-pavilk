@@ -32,12 +32,16 @@ def trip_collection(request: HttpRequest) -> JsonResponse:
 
 
 @api_operation("GET", "PATCH", handle_unexpected=True)
-def trip_detail(request: HttpRequest, trip_id: UUID) -> JsonResponse:
+def trip_detail(request: HttpRequest, trip_id: str) -> JsonResponse:
     user_id = require_user(request)
+    try:
+        identifier = UUID(trip_id)
+    except ValueError:
+        raise AccountError("RESOURCE_NOT_FOUND", "Поездка не найдена", 404) from None
     if request.method == "PATCH":
-        result = services.update_trip(trip_id, user_id, _read_trip_fields(request))
+        result = services.update_trip(identifier, user_id, _read_trip_fields(request))
     else:
-        result = services.read_trip(trip_id, user_id)
+        result = services.read_trip(identifier, user_id)
     response = JsonResponse(result)
     record_activity(request)
     return response

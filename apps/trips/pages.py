@@ -18,7 +18,10 @@ def trip_list(request: HttpRequest) -> HttpResponse:
     account = page_account(request)
     if account is None:
         return redirect("/?reason=auth")
-    response = render(request, "accounts/trips.html", {"account": account})
+    response = render(request, "accounts/trips.html", {
+        "account": account,
+        "check_save": request.GET.get("reason") == "save",
+    })
     record_activity(request)
     return response
 

@@ -144,9 +144,20 @@ button:disabled { opacity: .75; cursor: wait; }
 .trip-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .trip-list li a { overflow-wrap: anywhere; font-weight: 650; }
 .trip-list li p, .trip-role { color: var(--muted); }
-.trip-back, [data-trip-form-error] { margin-bottom: 16px; }
+.trip-back, .trip-notice, [data-trip-form-error] { margin-bottom: 16px; }
 .trip-dates { display: grid; gap: 14px; }
 [data-trip-load-error] button { margin-top: 12px; }
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.loading-bars { display: grid; gap: 12px; }
+.loading-bars [aria-hidden] { height: 32px; background: var(--highlight); border-radius: 6px; }
+.loading-bars [aria-hidden]:last-child { width: 76%; }
 
 @media (min-width: 640px) {
     .shell { padding-inline: 24px; }
