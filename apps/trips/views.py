@@ -2,11 +2,20 @@ import json
 from uuid import UUID
 
 from django.http import HttpRequest, JsonResponse
+from django.views.decorators.cache import never_cache
 
 from apps.accounts.services import AccountError, record_activity, require_user
 from apps.accounts.views import api_operation, read_body
 
 from . import services
+
+
+@never_cache
+def pending_membership(request: HttpRequest, **kwargs) -> JsonResponse:
+    return JsonResponse(
+        {"error": {"code": "NOT_IMPLEMENTED", "message": "Приглашения пока недоступны"}},
+        status=501,
+    )
 
 
 def _read_trip_fields(request: HttpRequest) -> dict:
