@@ -51,6 +51,12 @@ class MembershipFixtures:
     def active_count(self):
         return Membership.objects.filter(trip_id=self.trip_id, status="active").count()
 
+    def membership_snapshot(self):
+        return list(
+            Membership.objects.order_by("trip_id", "user_id")
+            .values_list("trip_id", "user_id", "role", "status")
+        )
+
     def fill_to(self, count):
         accounts = Account.objects.bulk_create([
             Account(email=f"fixture-{number}@example.test", name=f"Попутчик {number}", password_hash="")
@@ -87,6 +93,11 @@ class MembershipApiTests(MembershipFixtures, TestCase):
         self.assertIn("no-store", first.headers["Cache-Control"])
         self.assertEqual(set(first.json()), {"invite_url"})
         invite_url = urlsplit(first.json()["invite_url"])
+        request_origin = urlsplit(first.wsgi_request.build_absolute_uri("/"))
+        if invite_url.scheme or invite_url.netloc:
+            self.assertEqual((invite_url.scheme, invite_url.netloc), (
+                request_origin.scheme, request_origin.netloc,
+            ))
         self.assertEqual(invite_url.path, f"/invitations/{self.token}")
         self.assertFalse(invite_url.query)
         self.assertFalse(invite_url.fragment)
@@ -118,6 +129,20 @@ class MembershipApiTests(MembershipFixtures, TestCase):
         self.assertIn("no-store", page.headers["Cache-Control"])
         self.assertEqual(self.active_count(), 1)
 
+    def test_authenticated_invitation_reads_leave_memberships_unchanged(self):
+        before = self.membership_snapshot()
+        responses = (
+            self.companion.get(self.preview),
+            self.companion.get(f"/invitations/{self.token}"),
+            self.companion.get(self.join),
+        )
+        for response, status in zip(responses, (200, 200, 405), strict=True):
+            with self.subTest(path=response.wsgi_request.path):
+                self.assertEqual(response.status_code, status)
+                self.assertIn("no-store", response.headers["Cache-Control"])
+        self.assertEqual(responses[0].json(), {"title": "Казань"})
+        self.assertEqual(self.membership_snapshot(), before)
+
     def test_register_and_login_can_continue_joining_without_duplicating_membership(self):
         visitor = Client(enforce_csrf_checks=True)
         self.assertEqual(visitor.get(self.preview).status_code, 200)
@@ -131,7 +156,15 @@ class MembershipApiTests(MembershipFixtures, TestCase):
         )
         self.assert_joined(post(visitor, self.join), already=True)
         self.assert_joined(post(self.owner, self.join), "owner", already=True)
-        self.assertEqual(self.active_count(), 2)
+        self.assertEqual(post(self.companion, LOGOUT).status_code, 204)
+        self.assertEqual(post(self.companion, LOGIN, {
+            "email": "boris@example.test", "password": PASSWORD,
+        }).status_code, 200)
+        self.assertFalse(Membership.objects.filter(
+            trip_id=self.trip_id, user_id=self.companion_id,
+        ).exists())
+        self.assert_joined(post(self.companion, self.join))
+        self.assertEqual(self.active_count(), 3)
 
     def test_join_and_leave_change_mixed_role_list_and_leave_can_be_reversed(self):
         own = self.create_trip(self.companion, "Псков")
@@ -173,6 +206,10 @@ class MembershipApiTests(MembershipFixtures, TestCase):
         self.assert_code(outsider.get(self.members), 403, "TRIP_ACCESS_DENIED")
 
     def test_thirtieth_can_join_next_account_stays_signed_in_and_repeat_works_when_full(self):
+        _, left_id = self.account("left", "Вера")
+        _, excluded_id = self.account("excluded", "Александр")
+        self.membership(left_id, status="left")
+        self.membership(excluded_id, status="excluded")
         self.fill_to(29)
         self.assert_joined(post(self.companion, self.join))
         self.assertEqual(self.active_count(), 30)
@@ -184,21 +221,29 @@ class MembershipApiTests(MembershipFixtures, TestCase):
         self.assert_joined(post(self.companion, self.join), already=True)
         self.assert_joined(post(self.owner, self.join), "owner", already=True)
         self.assertEqual(self.active_count(), 30)
+        self.assertEqual(Membership.objects.filter(trip_id=self.trip_id).count(), 32)
 
     def test_owner_excludes_once_and_excluded_user_cannot_return_or_read(self):
+        Trip.objects.filter(pk=self.trip_id).update(currency="EUR")
         self.membership(self.companion_id)
+        _, vera_id = self.account("vera", "Вера")
         exclude = f"{self.members}/{self.companion_id}/exclude"
         expected = {
             "members": [{"user_id": self.owner_id, "name": "Анна", "role": "owner"}],
             "cost": {
-                "currency": "RUB", "basis": "all", "per_person": 0, "per_group": 0,
+                "currency": "EUR", "basis": "all", "per_person": 0, "per_group": 0,
                 "participant_count": 1, "unpriced_count": 0, "places": [],
             },
         }
-        for _ in range(2):
-            response = post(self.owner, exclude)
-            self.assertEqual(response.status_code, 200)
-            self.assertEqual(response.json(), expected)
+        response = post(self.owner, exclude)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json(), expected)
+        self.membership(vera_id)
+        repeated = post(self.owner, exclude)
+        self.assertEqual(repeated.status_code, 200)
+        expected["members"].append({"user_id": vera_id, "name": "Вера", "role": "companion"})
+        expected["cost"]["participant_count"] = 2
+        self.assertEqual(repeated.json(), expected)
         self.assert_code(
             post(self.companion, self.join), 403, "MEMBER_EXCLUDED", "Вы исключены из поездки",
         )
@@ -212,24 +257,81 @@ class MembershipApiTests(MembershipFixtures, TestCase):
 
     def test_forbidden_or_unknown_member_changes_leave_memberships_unchanged(self):
         self.membership(self.companion_id)
+        _, vera_id = self.account("vera", "Вера")
+        self.membership(vera_id)
         owner_exclude = f"{self.members}/{self.owner_id}/exclude"
         companion_exclude = f"{self.members}/{self.companion_id}/exclude"
         outsider, outsider_id = self.account("gleb", "Глеб")
         other_trip = self.create_trip(outsider, "Сочи")
+        before = self.membership_snapshot()
         for client, path, status, code in (
             (self.owner, self.leave, 409, "OWNER_CANNOT_LEAVE"),
             (self.owner, owner_exclude, 409, "OWNER_CANNOT_LEAVE"),
             (self.companion, owner_exclude, 403, "OWNER_REQUIRED"),
+            (self.companion, f"{self.members}/{vera_id}/exclude", 403, "OWNER_REQUIRED"),
             (outsider, companion_exclude, 403, "TRIP_ACCESS_DENIED"),
             (outsider, self.leave, 403, "TRIP_ACCESS_DENIED"),
             (self.owner, f"{self.members}/{outsider_id}/exclude", 404, "RESOURCE_NOT_FOUND"),
         ):
             with self.subTest(code=code):
                 self.assert_code(post(client, path), status, code)
-        self.assertEqual(self.active_count(), 2)
+        self.assertEqual(self.membership_snapshot(), before)
         self.assertEqual(
             Membership.objects.get(trip_id=other_trip["id"], user_id=outsider_id).status, "active",
         )
+
+    def test_private_membership_endpoints_deny_guest_outsider_left_and_excluded(self):
+        self.membership(self.companion_id)
+        guest = Client(enforce_csrf_checks=True)
+        outsider, _ = self.account("gleb", "Глеб")
+        left, left_id = self.account("vera", "Вера")
+        excluded, excluded_id = self.account("alex", "Александр")
+        self.membership(left_id, status="left")
+        self.membership(excluded_id, status="excluded")
+        before = self.membership_snapshot()
+        private_page = f"/trips/{self.trip_id}/members"
+        for client, role, status, code in (
+            (guest, "guest", 401, "AUTH_REQUIRED"),
+            (outsider, "outsider", 403, "TRIP_ACCESS_DENIED"),
+            (left, "left", 403, "TRIP_ACCESS_DENIED"),
+            (excluded, "excluded", 403, "TRIP_ACCESS_DENIED"),
+        ):
+            for path in (self.invitation, self.members, self.detail):
+                with self.subTest(role=role, get=path):
+                    self.assert_code(client.get(path), status, code)
+            for path in (self.leave, f"{self.members}/{self.companion_id}/exclude"):
+                with self.subTest(role=role, post=path):
+                    self.assert_code(post(client, path), status, code)
+            with self.subTest(role=role, page=private_page):
+                page = client.get(private_page)
+                page_status = 302 if role == "guest" else 403
+                self.assertNotContains(page, self.trip["title"], status_code=page_status)
+                self.assertNotContains(page, self.token, status_code=page_status)
+                self.assertIn("no-store", page.headers["Cache-Control"])
+                if role == "guest":
+                    self.assertRedirects(page, "/?reason=auth", fetch_redirect_response=False)
+        self.assertEqual(self.membership_snapshot(), before)
+
+    def test_membership_commands_require_csrf_and_an_empty_body(self):
+        self.membership(self.companion_id)
+        entrant, _ = self.account("dima", "Дима")
+        before = self.membership_snapshot()
+        for client, path in (
+            (entrant, self.join),
+            (self.companion, self.leave),
+            (self.owner, f"{self.members}/{self.companion_id}/exclude"),
+        ):
+            with self.subTest(path=path, token="missing"):
+                self.assert_code(client.post(path), 403, "CSRF_FAILED")
+            with self.subTest(path=path, token="invalid"):
+                real_csrf = client.cookies[settings.CSRF_COOKIE_NAME].value
+                wrong_csrf = ("b" if real_csrf[0] == "a" else "a") + real_csrf[1:]
+                self.assert_code(
+                    client.post(path, HTTP_X_CSRFTOKEN=wrong_csrf), 403, "CSRF_FAILED",
+                )
+            with self.subTest(path=path, body="unexpected"):
+                self.assert_code(post(client, path, {"unexpected": True}), 400, "INVALID_INPUT")
+        self.assertEqual(self.membership_snapshot(), before)
 
     def test_unknown_invitation_is_not_found_in_preview_and_join(self):
         path = "/api/v1/invitations/" + "x" * 43
@@ -242,7 +344,7 @@ class MembershipApiTests(MembershipFixtures, TestCase):
 
 class ConcurrentMembershipTests(MembershipFixtures, TransactionTestCase):
     def test_only_one_of_two_requests_fills_the_last_seat(self):
-        second, _ = self.account("vera", "Вера")
+        second, second_id = self.account("vera", "Вера")
         self.fill_to(29)
         both_ready = Barrier(2, timeout=10)
 
@@ -259,9 +361,12 @@ class ConcurrentMembershipTests(MembershipFixtures, TransactionTestCase):
         with ThreadPoolExecutor(max_workers=2) as workers:
             responses = list(workers.map(join, [self.companion, second]))
         self.assertCountEqual([response.status_code for response in responses], [200, 409])
-        for response in responses:
+        for user_id, response in zip((self.companion_id, second_id), responses, strict=True):
+            memberships = Membership.objects.filter(trip_id=self.trip_id, user_id=user_id)
             if response.status_code == 200:
                 self.assert_joined(response)
+                self.assertEqual(memberships.get().status, "active")
             else:
                 self.assert_code(response, 409, "TRIP_FULL", "Поездка заполнена")
+                self.assertFalse(memberships.exists())
         self.assertEqual(self.active_count(), 30)
