@@ -20,7 +20,8 @@ def _reply(request: HttpRequest, result: dict, status: int = 200) -> JsonRespons
 @api_operation("GET", "POST", handle_unexpected=True)
 def place_collection(request: HttpRequest, trip_id: UUID) -> JsonResponse:
     user_id = require_user(request)
-    with trip_access(trip_id, user_id) as (_, role):
+    mode = "key_share" if request.method == "GET" else "exclusive"
+    with trip_access(trip_id, user_id, lock_mode=mode) as (_, role):
         selected = planning.fixed_ids(trip_id)
         if request.method == "POST":
             place = places.add_place(trip_id, user_id, _read_trip_fields(request))
@@ -91,7 +92,7 @@ def close_poll(request: HttpRequest, trip_id: UUID, poll_id: UUID) -> JsonRespon
 @api_operation("PUT", handle_unexpected=True)
 def put_vote(request: HttpRequest, trip_id: UUID, poll_id: UUID, place_id: UUID) -> JsonResponse:
     user = require_user(request)
-    with trip_access(trip_id, user):
+    with trip_access(trip_id, user, lock_mode="no_key"):
         return _reply(request, voting.put_vote(trip_id, poll_id, place_id, user, _read_trip_fields(request)))
 
 

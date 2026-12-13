@@ -1,8 +1,9 @@
 from contextlib import contextmanager
 from datetime import date
+from typing import Literal
 from uuid import UUID
 
-from django.db import transaction
+from django.db import connection, transaction
 from django.db.models import Exists, OuterRef
 
 from apps.accounts.services import AccountError
@@ -151,20 +152,33 @@ def _require_owner(trip_id: UUID, user_id: UUID) -> Membership:
     return member
 
 
-def _locked_trip(trip_id: UUID) -> Trip:
-    trip = Trip.objects.select_for_update().filter(pk=trip_id).first()
+def _locked_trip(trip_id: UUID, *, no_key: bool = False) -> Trip:
+    trip = Trip.objects.select_for_update(no_key=no_key).filter(pk=trip_id).first()
     if trip is None:
         raise _denied()
     return trip
 
 
 @contextmanager
-def trip_access(trip_id: UUID, user_id: UUID, *, owner: bool = False):
-    """Hold the trip lock through membership checks, dependent reads and writes."""
+def trip_access(
+    trip_id: UUID, user_id: UUID, *, owner: bool = False,
+    lock_mode: Literal["exclusive", "key_share", "no_key"] = "exclusive",
+):
+    """Lock the trip before authorization, and keep it locked until the operation ends."""
     with transaction.atomic():
-        trip = _locked_trip(trip_id)
+        if lock_mode == "key_share":
+            # The place listing does not depend on vote rows. It may run with
+            # a vote, but membership changes and deletion still exclude it.
+            table = connection.ops.quote_name(Trip._meta.db_table)
+            column = connection.ops.quote_name(Trip._meta.pk.column)
+            with connection.cursor() as cursor:
+                cursor.execute(f"SELECT 1 FROM {table} WHERE {column} = %s FOR KEY SHARE", [trip_id])
+                if cursor.fetchone() is None:
+                    raise _denied()
+        else:
+            _locked_trip(trip_id, no_key=lock_mode == "no_key")
         member = _require_owner(trip_id, user_id) if owner else _require_membership(trip_id, user_id)
-        yield trip, member.role
+        yield member.trip, member.role
 
 
 @transaction.atomic
