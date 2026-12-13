@@ -136,8 +136,10 @@ class VotingAcceptance(CompletionFixtures, TestCase):
         self.assert_joined(post(late, self.join))
         self.assertTrue(self.read(self.polls + "/latest", late)["poll"]["can_vote"])
         self.assert_ok(self.vote(poll, place, "for", late))
-        total = self.assert_ok(self.vote(poll, place, "for"))["totals"]
-        self.assertEqual(total, {"for_count": 2, "against_count": 0})
+        voted = self.assert_ok(self.vote(poll, place, "for"))
+        self.assertEqual(voted["totals"], {"for_count": 2, "against_count": 0})
+        self.assertEqual(voted["choice"], "for")
+        self.assertEqual(voted["cost"]["participant_count"], 3)
         self.assertEqual(self.assert_ok(self.vote(poll, place, "against"))["totals"],
                          {"for_count": 1, "against_count": 1})
         self.assertEqual(self.assert_ok(self.vote(poll, place, None))["totals"],
@@ -148,14 +150,18 @@ class VotingAcceptance(CompletionFixtures, TestCase):
                          [{"user_id": late_id, "name": "Дима", "choice": "for"}])
         close = f"{self.polls}/{poll['id']}/close"
         self.assert_code(post(self.companion, close), 403, "OWNER_REQUIRED")
-        self.assertEqual(self.assert_ok(post(self.owner, close))["poll"]["status"], "closed")
-        self.assertEqual(self.assert_ok(post(self.owner, close))["poll"]["status"], "closed")
+        first_close = self.assert_ok(post(self.owner, close))
+        self.assertEqual(first_close["poll"]["status"], "closed")
+        self.assertEqual(self.assert_ok(post(self.owner, close)), first_close)
         self.assert_code(self.vote(poll, place, "against"), 409, "POLL_CLOSED")
         self.assertNotEqual(self.poll(place)["id"], poll["id"])
 
     def test_start_rejects_empty_duplicate_foreign_and_second_active_poll(self):
         place = self.place("Кремль")
+        foreign_trip = self.create_trip(self.owner, "Сочи")
+        foreign = self.place("Пляж", path=f"{TRIPS}/{foreign_trip['id']}/places")
         for ids, code in (([], "NO_PLACES_SELECTED"), ([place["id"]] * 2, "INVALID_PLACE_IDS"),
+                          ([foreign["id"]], "INVALID_PLACE_IDS"),
                           ([str(uuid4())], "INVALID_PLACE_IDS")):
             self.assert_code(post(self.owner, self.polls, {"place_ids": ids}), 400, code)
         self.assert_code(post(self.companion, self.polls, {"place_ids": [place["id"]]}), 403, "OWNER_REQUIRED")
@@ -164,6 +170,7 @@ class VotingAcceptance(CompletionFixtures, TestCase):
 
     def test_delete_place_and_trip_cascades_and_keeps_accounts(self):
         place = self.place("Кремль")
+        remaining = self.place("Кафе")
         poll = self.poll(place)
         self.assert_ok(self.vote(poll, place, "for"))
         self.assert_ok(self.send(self.owner, "DELETE", f"{self.places}/{place['id']}"))
@@ -171,22 +178,35 @@ class VotingAcceptance(CompletionFixtures, TestCase):
         self.assertEqual(result["poll"]["places"], [])
         self.assertEqual(result["poll"]["status"], "active")
         self.assertEqual(result["voters_by_place"], {})
+        self.assert_ok(post(self.owner, f"{self.polls}/{poll['id']}/close"))
+        next_poll = self.poll(remaining)
+        self.assert_ok(self.vote(next_poll, remaining, "against"))
         self.assert_code(self.send(self.companion, "DELETE", self.detail), 403, "OWNER_REQUIRED")
         self.assert_ok(self.send(self.owner, "DELETE", self.detail), 204)
+        self.assertEqual(self.read(TRIPS), {"trips": []})
         self.assertEqual(self.read(TRIPS, self.companion), {"trips": []})
         self.assert_code(Client().get(self.preview), 404, "INVITATION_NOT_FOUND")
-        from apps.voting.models import Poll, Vote
-        self.assertFalse(Poll.objects.filter(pk=poll["id"]).exists())
-        self.assertFalse(Vote.objects.filter(poll_id=poll["id"]).exists())
+        from apps.accounts.models import Account
+        from apps.places.models import Place
+        from apps.trips.models import Membership
+        from apps.voting.models import Poll, PollPlace, Vote
+
+        for model in (Place, Membership, Poll, PollPlace):
+            self.assertFalse(model.objects.filter(trip_id=self.trip_id).exists())
+        self.assertFalse(Vote.objects.filter(poll_id__in=[poll["id"], next_poll["id"]]).exists())
+        self.assertEqual(Account.objects.filter(pk__in=[self.owner_id, self.companion_id]).count(), 2)
 
 
 class ConcurrentVoteAcceptance(CompletionFixtures, TransactionTestCase):
-    def test_two_identical_requests_leave_one_vote(self):
+    def test_ten_identical_requests_leave_one_vote(self):
         place = self.place("Кремль")
         poll = self.poll(place)
-        second = Client(enforce_csrf_checks=True)
-        self.assertEqual(post(second, LOGIN, {"email": "boris@example.test", "password": PASSWORD}).status_code, 200)
-        ready = Barrier(2, timeout=10)
+        clients = [self.companion]
+        for _ in range(9):
+            client = Client(enforce_csrf_checks=True)
+            self.assertEqual(post(client, LOGIN, {"email": "boris@example.test", "password": PASSWORD}).status_code, 200)
+            clients.append(client)
+        ready = Barrier(10, timeout=15)
 
         def submit(client):
             try:
@@ -195,11 +215,15 @@ class ConcurrentVoteAcceptance(CompletionFixtures, TransactionTestCase):
             finally:
                 connections.close_all()
 
-        with ThreadPoolExecutor(max_workers=2) as pool:
-            responses = list(pool.map(submit, (self.companion, second)))
+        with ThreadPoolExecutor(max_workers=10) as pool:
+            responses = list(pool.map(submit, clients))
         for response in responses:
             self.assertEqual(self.assert_ok(response)["totals"], {"for_count": 1, "against_count": 0})
         self.assertEqual(len(self.read(f"{self.polls}/{poll['id']}/results")["voters_by_place"][place["id"]]), 1)
+        from apps.voting.models import Vote
+        vote = Vote.objects.get(poll_id=poll["id"], place_id=place["id"], user_id=self.companion_id)
+        self.assertEqual(vote.choice, "for")
+        self.assertEqual(Vote.objects.filter(poll_id=poll["id"]).count(), 1)
 
 
 class FixationAcceptance(CompletionFixtures, TestCase):
@@ -218,6 +242,8 @@ class FixationAcceptance(CompletionFixtures, TestCase):
                          400, "INVALID_PLACE_IDS")
         self.assert_code(self.send(self.companion, "PUT", self.fixation, {"place_ids": [first["id"]]}),
                          403, "OWNER_REQUIRED")
+        self.assert_code(self.companion.get(self.fixation), 403, "OWNER_REQUIRED")
+        self.assert_code(self.send(self.companion, "DELETE", self.fixation), 403, "OWNER_REQUIRED")
         fixed = self.assert_ok(self.send(self.owner, "PUT", self.fixation, {"place_ids": [first["id"], third["id"]]}))
         self.assertTrue(fixed["is_fixed"])
         self.assertEqual((fixed["cost"]["per_person"], fixed["cost"]["per_group"],
@@ -260,3 +286,51 @@ class FixationAcceptance(CompletionFixtures, TestCase):
         self.assertFalse(last_removal["is_fixed"])
         self.assertEqual(last_removal["cost"]["per_group"], 2000)
         self.assertEqual([p["id"] for p in last_removal["cost"]["places"]], [second["id"]])
+
+
+class CompletionAccessAcceptance(CompletionFixtures, TestCase):
+    def test_closed_routes_reject_each_inactive_or_unrelated_viewer_without_changes(self):
+        place = self.place("Кремль", 500)
+        poll = self.poll(place)
+        _, target_id = self.account("alex", "Александр")
+        self.membership(target_id)
+        from apps.places.models import Place
+        from apps.planning.models import FixedPlace
+        from apps.trips.models import Membership, Trip
+        from apps.voting.models import Poll, PollPlace, Vote
+
+        guest = Client(enforce_csrf_checks=True)
+        guest.get("/")
+        outsider, _ = self.account("gleb", "Глеб")
+        left, left_id = self.account("vera", "Вера")
+        excluded, excluded_id = self.account("egor", "Егор")
+        self.membership(left_id, "left")
+        self.membership(excluded_id, "excluded")
+        models = (Trip, Membership, Place, FixedPlace, Poll, PollPlace, Vote)
+
+        def snapshot():
+            return [list(model.objects.order_by("pk").values()) for model in models]
+
+        before = snapshot()
+        place_path = f"{self.places}/{place['id']}"
+        poll_path = f"{self.polls}/{poll['id']}"
+        for client, code, status in (
+            (guest, "AUTH_REQUIRED", 401), (outsider, "TRIP_ACCESS_DENIED", 403),
+            (left, "TRIP_ACCESS_DENIED", 403), (excluded, "TRIP_ACCESS_DENIED", 403),
+        ):
+            for path in (self.detail, self.places, place_path, self.cost, self.polls + "/latest",
+                         poll_path + "/results", self.fixation):
+                with self.subTest(code=code, get=path):
+                    self.assert_code(client.get(path), status, code)
+            for method, path, fields in (
+                ("PATCH", self.detail, {"title": "Пермь"}), ("DELETE", self.detail, None),
+                ("POST", self.places, {"title": "Музей ИЗО"}),
+                ("PATCH", place_path, {"price": 1}), ("DELETE", place_path, None),
+                ("POST", self.polls, {"place_ids": [place["id"]]}),
+                ("PUT", f"{poll_path}/places/{place['id']}/my-vote", {"choice": "for"}),
+                ("POST", poll_path + "/close", None),
+                ("PUT", self.fixation, {"place_ids": [place["id"]]}), ("DELETE", self.fixation, None),
+            ):
+                with self.subTest(code=code, method=method, path=path):
+                    self.assert_code(self.send(client, method, path, fields), status, code)
+        self.assertEqual(snapshot(), before)
