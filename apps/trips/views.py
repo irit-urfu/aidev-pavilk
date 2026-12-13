@@ -1,21 +1,13 @@
 import json
 from uuid import UUID
 
-from django.http import HttpRequest, JsonResponse
-from django.views.decorators.cache import never_cache
+from django.http import HttpRequest, HttpResponse, JsonResponse
+from django.urls import reverse
 
 from apps.accounts.services import AccountError, record_activity, require_user
 from apps.accounts.views import api_operation, read_body
 
 from . import services
-
-
-@never_cache
-def pending_membership(request: HttpRequest, **kwargs) -> JsonResponse:
-    return JsonResponse(
-        {"error": {"code": "NOT_IMPLEMENTED", "message": "Приглашения пока недоступны"}},
-        status=501,
-    )
 
 
 def _read_trip_fields(request: HttpRequest) -> dict:
@@ -54,3 +46,56 @@ def trip_detail(request: HttpRequest, trip_id: str) -> JsonResponse:
     response = JsonResponse(result)
     record_activity(request)
     return response
+
+
+def _require_empty_body(request: HttpRequest) -> None:
+    if read_body(request):
+        raise AccountError("INVALID_INPUT", "Проверьте поля", 400)
+
+
+@api_operation("GET", handle_unexpected=True)
+def trip_invitation(request: HttpRequest, trip_id: UUID) -> JsonResponse:
+    token = services.owner_invite_token(trip_id, require_user(request))
+    url = request.build_absolute_uri(reverse("invitation", kwargs={"token": token}))
+    record_activity(request)
+    return JsonResponse({"invite_url": url})
+
+
+@api_operation("GET", handle_unexpected=True)
+def invitation_preview(request: HttpRequest, token: str) -> JsonResponse:
+    title, _ = services.read_invitation(token)
+    return JsonResponse({"title": title})
+
+
+@api_operation("POST", handle_unexpected=True)
+def invitation_join(request: HttpRequest, token: str) -> JsonResponse:
+    user_id = require_user(request)
+    _require_empty_body(request)
+    result = services.join_invitation(token, user_id)
+    record_activity(request)
+    return JsonResponse(result)
+
+
+@api_operation("GET", handle_unexpected=True)
+def trip_members(request: HttpRequest, trip_id: UUID) -> JsonResponse:
+    members = services.read_members(trip_id, require_user(request))
+    record_activity(request)
+    return JsonResponse({"members": members})
+
+
+@api_operation("POST", handle_unexpected=True)
+def trip_leave(request: HttpRequest, trip_id: UUID) -> HttpResponse:
+    user_id = require_user(request)
+    _require_empty_body(request)
+    services.leave_trip(trip_id, user_id)
+    record_activity(request)
+    return HttpResponse(status=204)
+
+
+@api_operation("POST", handle_unexpected=True)
+def trip_exclude(request: HttpRequest, trip_id: UUID, user_id: UUID) -> JsonResponse:
+    owner_id = require_user(request)
+    _require_empty_body(request)
+    result = services.exclude_member(trip_id, owner_id, user_id)
+    record_activity(request)
+    return JsonResponse(result)

@@ -4,7 +4,10 @@
 {% block head %}<script src="{% static 'trips/form.js' %}" defer></script>{% endblock %}
 {% block header_actions %}{% include "accounts/profile.html" %}{% endblock %}
 {% block content %}
-<nav class="trip-back"><a href="{% url 'trip_list' %}">Мои поездки</a></nav>
+<nav class="trip-back trip-actions">
+    <a href="{% url 'trip_list' %}">Мои поездки</a>
+    {% if trip_id and not error %}<a href="{% url 'trip_members' trip_id %}">Участники</a>{% endif %}
+</nav>
 <section class="card">
     <h1>{% if trip_id %}Редактировать поездку{% else %}Новая поездка{% endif %}</h1>
     <p data-logout-error class="error" role="alert" hidden></p>

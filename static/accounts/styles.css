@@ -144,6 +144,18 @@ button:disabled { opacity: .75; cursor: wait; }
 .trip-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .trip-list li a { overflow-wrap: anywhere; font-weight: 650; }
 .trip-list li p, .trip-role { color: var(--muted); }
+.trip-card-action { grid-column: 1 / -1; width: fit-content; }
+.trip-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.member-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.member-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; border-bottom: 1px solid var(--border); padding-bottom: 8px; }
+.member-list li span { overflow-wrap: anywhere; }
+.member-hint { margin-top: 12px; color: var(--muted); }
+.invitation-title { font-size: 1.25rem; font-weight: 650; margin: 0 0 16px; overflow-wrap: anywhere; }
+.invitation-panel [data-invitation-error] { margin-bottom: 12px; }
+[data-members] h1, [data-member-dialog] h2 { overflow-wrap: anywhere; }
+[data-member-dialog] { width: min(calc(100% - 32px), 460px); color: var(--text); }
+[data-member-dialog]::backdrop { background: #25213a70; }
+[data-member-dialog-error], [data-members-load-message] { margin-bottom: 10px; }
 .trip-back, .trip-notice, [data-trip-form-error] { margin-bottom: 16px; }
 .trip-dates { display: grid; gap: 14px; }
 [data-trip-load-error] button { margin-top: 12px; }

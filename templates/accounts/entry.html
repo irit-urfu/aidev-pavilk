@@ -3,14 +3,14 @@
 {% block content %}
 <section class="card account-panel" aria-labelledby="account-title">
     <nav class="account-nav" aria-label="Аккаунт">
-        <a href="{% url 'account_entry' %}" {% if not registration %}aria-current="page"{% endif %}>Вход</a>
-        <a href="{% url 'account_entry' %}?mode=register" {% if registration %}aria-current="page"{% endif %}>Регистрация</a>
+        <a href="{{ login_url }}" {% if not registration %}aria-current="page"{% endif %}>Вход</a>
+        <a href="{{ register_url }}" {% if registration %}aria-current="page"{% endif %}>Регистрация</a>
     </nav>
     <h1 id="account-title">{% if registration %}Регистрация{% else %}Вход{% endif %}</h1>
     {% if needs_sign_in %}<p class="notice" role="status">Войдите снова</p>{% endif %}
     <p class="error" data-form-error role="alert" hidden></p>
-    <a data-session-link href="{% url 'trip_list' %}" hidden>Открыть «Мои поездки»</a>
-    <form data-account-form action="{% if registration %}{% url 'account_register' %}{% else %}{% url 'account_login' %}{% endif %}" data-destination="{% url 'trip_list' %}" method="post" novalidate>
+    <a data-session-link href="{{ destination }}" hidden>{% if invite %}Вернуться к приглашению{% else %}Открыть «Мои поездки»{% endif %}</a>
+    <form data-account-form action="{% if registration %}{% url 'account_register' %}{% else %}{% url 'account_login' %}{% endif %}" data-destination="{{ destination }}" method="post" novalidate>
         <div class="field">
             <label for="email">Почта</label>
             <input id="email" name="email" type="email" autocomplete="email" maxlength="254" aria-describedby="email-error" required>

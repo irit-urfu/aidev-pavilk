@@ -3,6 +3,7 @@ from datetime import date
 from uuid import UUID
 
 from django.db import transaction
+from django.db.models import Exists, OuterRef
 
 from apps.accounts.services import AccountError
 from apps.places.services import validate_title
@@ -13,6 +14,18 @@ from .models import Currency, Membership, Role, Status, Trip
 
 def _denied() -> AccountError:
     return AccountError("TRIP_ACCESS_DENIED", "У вас нет доступа к поездке", 403)
+
+
+def _owner_required() -> AccountError:
+    return AccountError("OWNER_REQUIRED", "Это может сделать только владелец поездки", 403)
+
+
+def _invitation_not_found() -> AccountError:
+    return AccountError("INVITATION_NOT_FOUND", "Поездка не найдена", 404)
+
+
+def _owner_cannot_leave() -> AccountError:
+    return AccountError("OWNER_CANNOT_LEAVE", "Владелец не может покинуть поездку", 409)
 
 
 def _parse_text(value: object) -> str:
@@ -105,14 +118,43 @@ def list_trips(user_id: UUID) -> list[dict]:
 
 
 def read_trip(trip_id: UUID, user_id: UUID) -> dict:
-    member = (
-        Membership.objects.filter(trip_id=trip_id, user_id=user_id, status=Status.ACTIVE)
-        .select_related("trip")
-        .first()
-    )
+    member = _require_membership(trip_id, user_id)
+    return _describe(member.trip, member.role)
+
+
+def _active_memberships(trip_id: UUID):
+    return Membership.objects.filter(trip_id=trip_id, status=Status.ACTIVE)
+
+
+def active_count(trip_id: UUID) -> int:
+    return _active_memberships(trip_id).count()
+
+
+def _require_membership(trip_id: UUID, user_id: UUID) -> Membership:
+    member = _active_memberships(trip_id).filter(user_id=user_id).select_related("trip").first()
     if member is None:
         raise _denied()
-    return _describe(member.trip, member.role)
+    return member
+
+
+def _require_owner(trip_id: UUID, user_id: UUID) -> Membership:
+    member = _require_membership(trip_id, user_id)
+    if member.role != Role.OWNER:
+        raise _owner_required()
+    return member
+
+
+def _locked_trip(trip_id: UUID) -> Trip:
+    trip = Trip.objects.select_for_update().filter(pk=trip_id).first()
+    if trip is None:
+        raise _denied()
+    return trip
+
+
+def _current_cost(trip: Trip) -> dict:
+    return asdict(calculate_cost(
+        currency=trip.currency, places=(), fixed_ids=frozenset(), active_count=active_count(trip.id),
+    ))
 
 
 @transaction.atomic
@@ -124,16 +166,8 @@ def create_trip(user_id: UUID, values: dict) -> dict:
 
 @transaction.atomic
 def update_trip(trip_id: UUID, user_id: UUID, values: dict) -> dict:
-    trip = Trip.objects.select_for_update().filter(pk=trip_id).first()
-    if trip is None:
-        raise _denied()
-    membership = Membership.objects.filter(
-        trip_id=trip.id, user_id=user_id, status=Status.ACTIVE
-    ).first()
-    if membership is None:
-        raise _denied()
-    if membership.role != Role.OWNER:
-        raise AccountError("OWNER_REQUIRED", "Это может сделать только владелец поездки", 403)
+    trip = _locked_trip(trip_id)
+    _require_owner(trip_id, user_id)
 
     changes = _validate(values, trip)
     for field, value in changes.items():
@@ -141,10 +175,90 @@ def update_trip(trip_id: UUID, user_id: UUID, values: dict) -> dict:
     if changes:
         trip.save(update_fields=changes.keys())
 
-    cost = calculate_cost(
-        currency=trip.currency,
-        places=(),
-        fixed_ids=frozenset(),
-        active_count=Membership.objects.filter(trip_id=trip_id, status=Status.ACTIVE).count(),
+    return {"trip": _describe(trip, Role.OWNER), "cost": _current_cost(trip)}
+
+
+def owner_invite_token(trip_id: UUID, user_id: UUID) -> str:
+    return _require_owner(trip_id, user_id).trip.invite_token
+
+
+def read_invitation(token: str, user_id: UUID | None = None) -> tuple[str, UUID | None]:
+    trips = Trip.objects.filter(invite_token=token)
+    if user_id is not None:
+        trips = trips.annotate(viewer_is_member=Exists(Membership.objects.filter(
+            trip_id=OuterRef("id"), user_id=user_id, status=Status.ACTIVE,
+        )))
+        result = trips.values_list("id", "title", "viewer_is_member").first()
+        if result is None:
+            raise _invitation_not_found()
+        trip_id, title, is_member = result
+        return title, trip_id if is_member else None
+
+    title = trips.values_list("title", flat=True).first()
+    if title is None:
+        raise _invitation_not_found()
+    return title, None
+
+
+@transaction.atomic
+def join_invitation(token: str, user_id: UUID) -> dict:
+    trip_id = (
+        Trip.objects.select_for_update().filter(invite_token=token)
+        .values_list("id", flat=True).first()
     )
-    return {"trip": _describe(trip, Role.OWNER), "cost": asdict(cost)}
+    if trip_id is None:
+        raise _invitation_not_found()
+    membership = Membership.objects.filter(trip_id=trip_id, user_id=user_id).first()
+    if membership and membership.status == Status.EXCLUDED:
+        raise AccountError("MEMBER_EXCLUDED", "Вы исключены из поездки", 403)
+    if membership and membership.status == Status.ACTIVE:
+        return {"trip_id": trip_id, "role": membership.role, "already_member": True}
+    if active_count(trip_id) >= 30:
+        raise AccountError("TRIP_FULL", "Поездка заполнена", 409)
+    if membership is None:
+        Membership.objects.create(trip_id=trip_id, user_id=user_id, role=Role.COMPANION)
+    else:
+        membership.status = Status.ACTIVE
+        membership.save(update_fields=["status"])
+    return {"trip_id": trip_id, "role": Role.COMPANION, "already_member": False}
+
+
+def _describe_members(memberships) -> list[dict]:
+    rows = sorted(
+        memberships.values_list("user_id", "user__name", "role"),
+        key=lambda item: (item[2] != Role.OWNER, item[1].casefold(), item[0]),
+    )
+    return [{"user_id": user_id, "name": name, "role": role} for user_id, name, role in rows]
+
+
+def read_members(trip_id: UUID, user_id: UUID) -> list[dict]:
+    active = _active_memberships(trip_id)
+    result = _describe_members(active.filter(Exists(active.filter(user_id=user_id))))
+    if not result:
+        raise _denied()
+    return result
+
+
+@transaction.atomic
+def leave_trip(trip_id: UUID, user_id: UUID) -> None:
+    _locked_trip(trip_id)
+    member = _require_membership(trip_id, user_id)
+    if member.role == Role.OWNER:
+        raise _owner_cannot_leave()
+    member.status = Status.LEFT
+    member.save(update_fields=["status"])
+
+
+@transaction.atomic
+def exclude_member(trip_id: UUID, owner_id: UUID, target_id: UUID) -> dict:
+    trip = _locked_trip(trip_id)
+    _require_owner(trip_id, owner_id)
+    member = Membership.objects.filter(trip_id=trip_id, user_id=target_id).first()
+    if member is None or member.status == Status.LEFT:
+        raise AccountError("RESOURCE_NOT_FOUND", "Участник не найден", 404)
+    if member.role == Role.OWNER:
+        raise _owner_cannot_leave()
+    if member.status != Status.EXCLUDED:
+        member.status = Status.EXCLUDED
+        member.save(update_fields=["status"])
+    return {"members": _describe_members(_active_memberships(trip_id)), "cost": _current_cost(trip)}
