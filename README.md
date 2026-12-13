@@ -98,3 +98,26 @@ runserver и учебный экземпляр за SSH предназначен
 Если тестовый экземпляр уже поднят, задайте `LAB10_EXISTING_ORIGIN`
 адресом только тестового экземпляра, например адресом локального
 SSH-туннеля. Скрипт создаёт собственные тестовые аккаунты и поездки.
+
+### Нагрузочная проверка ДЗ 10
+
+Создайте **отдельную пустую** PostgreSQL-базу `trip_planner_lab10` и
+подключитесь к ней по `127.0.0.1`. Остальные настройки берутся из раздела
+локального запуска выше; оставьте `TRIP_PLANNER_DEBUG=1`. Из корня:
+```powershell
+$env:PGDATABASE = "trip_planner_lab10"
+$env:LAB10_LOAD_DATA = Join-Path (Resolve-Path .venv) "lab10-load-data.json"
+& .\.venv\Scripts\python.exe manage.py migrate
+& .\.venv\Scripts\python.exe manage.py shell -c "exec(open('lab/lab10/seed-load.py', encoding='utf-8').read())"
+& .\.venv\Scripts\python.exe -m pip install --no-deps --target .venv/lab10-wsgi-deps waitress==3.0.2
+$env:PYTHONPATH = (Resolve-Path .venv/lab10-wsgi-deps).Path
+& .\.venv\Scripts\python.exe lab/lab10/serve-load.py 58010
+```
+Во втором PowerShell из корня:
+```powershell
+$env:LAB10_ORIGIN = "http://127.0.0.1:58010"
+$env:LAB10_LOAD_DATA = Join-Path (Resolve-Path .venv) "lab10-load-data.json"
+k6 run --summary-export .venv/lab10-load-summary.json lab/lab10/check-load.js
+```
+Прогон длится 6 минут. Файл фикстур содержит временные тестовые сессии;
+не добавляйте его в Git. Измерение использует Waitress с 16 рабочими потоками и переиспользованием соединений. После прогона остановите локальный сервер.
