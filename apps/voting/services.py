@@ -118,7 +118,11 @@ def put_vote(trip_id: UUID, poll_id: UUID, place_id: UUID, user_id: UUID, values
         Vote.objects.filter(**key).delete()
     else:
         Vote.objects.update_or_create(**key, defaults={"choice": choice})
-    return {"choice": choice, "totals": _totals(poll.id)[place_id], "cost": cost_response(trip_id)}
+    totals = Vote.objects.filter(poll_id=poll.id, place_id=place_id).aggregate(
+        for_count=Count("user_id", filter=Q(choice="for")),
+        against_count=Count("user_id", filter=Q(choice="against")),
+    )
+    return {"choice": choice, "totals": totals, "cost": cost_response(trip_id)}
 
 
 def remove_user_votes(trip_id: UUID, user_id: UUID) -> None:

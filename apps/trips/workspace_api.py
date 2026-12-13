@@ -92,7 +92,7 @@ def close_poll(request: HttpRequest, trip_id: UUID, poll_id: UUID) -> JsonRespon
 @api_operation("PUT", handle_unexpected=True)
 def put_vote(request: HttpRequest, trip_id: UUID, poll_id: UUID, place_id: UUID) -> JsonResponse:
     user = require_user(request)
-    with trip_access(trip_id, user, lock_mode="no_key"):
+    with trip_access(trip_id, user, lock_mode="vote"):
         return _reply(request, voting.put_vote(trip_id, poll_id, place_id, user, _read_trip_fields(request)))
 
 

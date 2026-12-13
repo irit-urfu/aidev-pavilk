@@ -134,12 +134,15 @@ def active_count(trip_id: UUID) -> int:
     return _active_memberships(trip_id).count()
 
 
-def _require_membership(trip_id: UUID, user_id: UUID) -> Membership:
-    member = (
+def _require_membership(trip_id: UUID, user_id: UUID, *, lock: bool = False) -> Membership:
+    members = (
         _active_memberships(trip_id).filter(user_id=user_id).select_related("trip")
         .annotate(is_fixed=Exists(FixedPlace.objects.filter(trip_id=OuterRef("trip_id"))))
-        .first()
     )
+    if lock:
+        # Serialize writes and cancellations by this member, not by the whole trip.
+        members = members.select_for_update(of=("self",), no_key=True)
+    member = members.first()
     if member is None:
         raise _denied()
     return member
@@ -152,8 +155,8 @@ def _require_owner(trip_id: UUID, user_id: UUID) -> Membership:
     return member
 
 
-def _locked_trip(trip_id: UUID, *, no_key: bool = False) -> Trip:
-    trip = Trip.objects.select_for_update(no_key=no_key).filter(pk=trip_id).first()
+def _locked_trip(trip_id: UUID) -> Trip:
+    trip = Trip.objects.select_for_update().filter(pk=trip_id).first()
     if trip is None:
         raise _denied()
     return trip
@@ -162,11 +165,11 @@ def _locked_trip(trip_id: UUID, *, no_key: bool = False) -> Trip:
 @contextmanager
 def trip_access(
     trip_id: UUID, user_id: UUID, *, owner: bool = False,
-    lock_mode: Literal["exclusive", "key_share", "no_key"] = "exclusive",
+    lock_mode: Literal["exclusive", "key_share", "vote"] = "exclusive",
 ):
     """Lock the trip before authorization, and keep it locked until the operation ends."""
     with transaction.atomic():
-        if lock_mode == "key_share":
+        if lock_mode in ("key_share", "vote"):
             # The place listing does not depend on vote rows. It may run with
             # a vote, but membership changes and deletion still exclude it.
             table = connection.ops.quote_name(Trip._meta.db_table)
@@ -176,8 +179,9 @@ def trip_access(
                 if cursor.fetchone() is None:
                     raise _denied()
         else:
-            _locked_trip(trip_id, no_key=lock_mode == "no_key")
-        member = _require_owner(trip_id, user_id) if owner else _require_membership(trip_id, user_id)
+            _locked_trip(trip_id)
+        member = (_require_owner(trip_id, user_id) if owner else
+                  _require_membership(trip_id, user_id, lock=lock_mode == "vote"))
         yield member.trip, member.role
 
 
