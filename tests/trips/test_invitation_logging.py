@@ -26,7 +26,8 @@ class InvitationLoggingTests(SimpleTestCase):
         token = token_urlsafe(32)
         for prefix in ("/%69nvitations/", "/api/v1/invit%61tions/", "/?%69nvite="):
             with self.subTest(prefix=prefix):
-                output = self.record_line(prefix + token + "?extra=%0a")
+                output = self.record_line(prefix + token + "?extra=%0a%E2%80%A8%E2%80%A9")
                 self.assertTrue(token not in output, "Invitation token is present in the Django log")
                 self.assertNotIn("\n", output)
+                self.assertEqual(len(output.splitlines()), 1)
                 self.assertIn("[redacted]", output)

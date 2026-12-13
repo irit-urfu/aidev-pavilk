@@ -1,4 +1,3 @@
-from re import fullmatch
 from urllib.parse import urlencode
 
 from django.http import HttpRequest, HttpResponse
@@ -6,6 +5,8 @@ from django.shortcuts import render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_GET
+
+from apps.trips.invite_tokens import valid_invite_token
 
 from . import services
 from .models import Account
@@ -15,7 +16,7 @@ from .models import Account
 @require_GET
 def entry(request: HttpRequest) -> HttpResponse:
     token = request.GET.get("invite", "")
-    invite = token if fullmatch(r"[A-Za-z0-9_-]{43}", token) else None
+    invite = token if valid_invite_token(token) else None
     entry_path = reverse("account_entry")
     query = {"invite": invite} if invite else {}
     response = render(request, "accounts/entry.html", {

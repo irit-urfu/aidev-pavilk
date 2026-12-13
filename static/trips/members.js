@@ -2,6 +2,7 @@
 
 const membersPage = document.querySelector("[data-members]");
 if (membersPage) {
+    const heading = membersPage.querySelector("[data-members-heading]");
     const list = membersPage.querySelector("[data-members-list]");
     const loading = membersPage.querySelector("[data-members-loading]");
     const loadError = membersPage.querySelector("[data-members-load-error]");
@@ -20,6 +21,7 @@ if (membersPage) {
     let pending;
     let needsRead = false;
     let copyTimer;
+    let revision = 0;
 
     function goToSignIn() {
         window.location.replace(membersPage.dataset.entry + "?reason=auth");
@@ -30,6 +32,8 @@ if (membersPage) {
         needsRead = false;
         dialogTitle.textContent = title;
         confirm.textContent = command.label;
+        confirm.disabled = false;
+        cancel.disabled = false;
         showMessage(dialogError, "");
         dialog.showModal();
     }
@@ -59,6 +63,7 @@ if (membersPage) {
             return row;
         });
         list.replaceChildren(...rows);
+        heading.hidden = false;
         list.hidden = false;
         actions.hidden = false;
         if (hint) hint.hidden = members.length !== 1;
@@ -67,7 +72,6 @@ if (membersPage) {
     async function readMembers() {
         const response = await fetch(membersPage.dataset.api, {cache: "no-store"});
         if (response.status === 401) {
-            goToSignIn();
             return {signedOut: true};
         }
         if (response.status === 403) {
@@ -78,90 +82,118 @@ if (membersPage) {
         return response.json();
     }
 
-    function hideMemberData(message, canRetry) {
+    function clearMemberData() {
+        heading.hidden = true;
         list.replaceChildren();
         list.hidden = true;
         actions.hidden = true;
         if (hint) hint.hidden = true;
+        if (dialog.open) dialog.close();
+    }
+
+    function hideMemberData(message, canRetry) {
+        clearMemberData();
         loadMessage.textContent = message;
         retryLoad.hidden = !canRetry;
         loadError.hidden = false;
     }
 
     async function loadMembers() {
+        const current = ++revision;
         loading.hidden = false;
         loadError.hidden = true;
         try {
             const result = await readMembers();
-            if (result.denied) hideMemberData(result.denied, false);
-            else if (!result.signedOut) showMembers(result.members);
+            if (current !== revision) return;
+            if (result.signedOut) {
+                clearMemberData();
+                goToSignIn();
+            } else if (result.denied) {
+                hideMemberData(result.denied, false);
+            } else {
+                showMembers(result.members);
+            }
         } catch {
-            hideMemberData("Не удалось загрузить. Проверьте интернет", true);
+            if (current === revision) hideMemberData("Не удалось загрузить. Проверьте интернет", true);
         } finally {
-            loading.hidden = true;
+            if (current === revision) loading.hidden = true;
         }
     }
 
-    async function reconcileCommand() {
+    async function reconcileCommand(command, current) {
         try {
             const result = await readMembers();
-            if (result.signedOut) return true;
+            if (current !== revision) return;
+            needsRead = false;
+            if (result.signedOut) {
+                clearMemberData();
+                goToSignIn();
+                return;
+            }
             if (result.denied) {
-                dialog.close();
-                if (!pending.target) window.location.replace(membersPage.dataset.tripListUrl);
+                if (!command.target) window.location.replace(membersPage.dataset.tripListUrl);
                 else hideMemberData(result.denied, false);
-                return true;
+                return;
             }
             showMembers(result.members);
-            if (pending.target && !result.members.some((member) => member.user_id === pending.target)) {
+            if (command.target && !result.members.some((member) => member.user_id === command.target)) {
                 dialog.close();
             } else {
                 showMessage(dialogError, saveError);
             }
-            return true;
         } catch {
-            showMessage(dialogError, saveError);
-            return false;
+            if (current === revision) {
+                needsRead = true;
+                showMessage(dialogError, saveError);
+            }
         }
     }
 
     confirm.addEventListener("click", async () => {
         if (!pending || confirm.disabled) return;
+        const command = pending;
+        const current = ++revision;
         confirm.disabled = true;
         cancel.disabled = true;
         showMessage(dialogError, "");
         try {
             if (needsRead) {
-                needsRead = !(await reconcileCommand());
+                await reconcileCommand(command, current);
                 return;
             }
-            const response = await postJson(pending.url);
+            const response = await postJson(command.url);
+            if (current !== revision) return;
             if (response.status === 401) {
+                clearMemberData();
                 goToSignIn();
             } else if (response.ok) {
-                if (pending.target) {
+                if (command.target) {
                     const {members} = await response.json();
+                    if (current !== revision) return;
                     showMembers(members);
                 } else {
+                    clearMemberData();
                     window.location.replace(membersPage.dataset.tripListUrl);
                 }
                 dialog.close();
             } else {
                 if (response.status >= 500) throw new Error("Could not save membership");
                 const {error} = await response.json();
+                if (current !== revision) return;
                 if (error.code === "TRIP_ACCESS_DENIED") {
-                    dialog.close();
                     hideMemberData(error.message, false);
                 } else {
                     showMessage(dialogError, error.message);
                 }
             }
         } catch {
-            needsRead = !(await reconcileCommand());
+            if (current === revision) await reconcileCommand(command, current);
         } finally {
-            confirm.textContent = needsRead ? "Повторить" : pending.label;
-            confirm.disabled = false;
-            cancel.disabled = false;
+            if (current === revision) {
+                confirm.textContent = needsRead ? "Повторить" : command.label;
+                confirm.disabled = false;
+                cancel.disabled = false;
+            }
         }
     });
     cancel.addEventListener("click", () => dialog.close());
@@ -204,6 +236,12 @@ if (membersPage) {
     });
 
     retryLoad.addEventListener("click", loadMembers);
+    window.addEventListener("pagehide", (event) => {
+        if (event.persisted) {
+            revision++;
+            clearMemberData();
+        }
+    });
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) loadMembers();
     });

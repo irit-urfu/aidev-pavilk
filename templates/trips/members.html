@@ -15,11 +15,13 @@
              data-trip-title="{{ trip.title }}" data-role="{{ trip.role }}"
              {% if trip.role == "owner" %}data-invitation-url="{% url 'trip_invitation_api' trip_id %}"{% else %}
              data-leave-url="{% url 'trip_leave_api' trip_id %}"{% endif %}>
-        <div class="trip-heading">
-            <div><h1>{{ trip.title }}</h1><p>{% if trip.start_date %}{{ trip.start_date|date:"d.m.Y" }}{% endif %}{% if trip.start_date and trip.end_date %} – {% endif %}{% if trip.end_date %}{{ trip.end_date|date:"d.m.Y" }}{% endif %}</p></div>
-            {% if trip.role == "owner" %}<a href="{% url 'trip_edit' trip_id %}">Редактировать поездку</a>{% endif %}
+        <div data-members-heading>
+            <div class="trip-heading">
+                <div><h1>{{ trip.title }}</h1><p>{% if trip.start_date %}{{ trip.start_date|date:"d.m.Y" }}{% endif %}{% if trip.start_date and trip.end_date %} – {% endif %}{% if trip.end_date %}{{ trip.end_date|date:"d.m.Y" }}{% endif %}</p></div>
+                {% if trip.role == "owner" %}<a href="{% url 'trip_edit' trip_id %}">Редактировать поездку</a>{% endif %}
+            </div>
+            {% if trip.destination %}<p>{{ trip.destination }}</p>{% endif %}
         </div>
-        {% if trip.destination %}<p>{{ trip.destination }}</p>{% endif %}
         <h2>Участники</h2>
         <div class="loading-bars" data-members-loading role="status">
             <span class="visually-hidden">Загрузка участников…</span>

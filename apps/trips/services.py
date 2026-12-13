@@ -9,6 +9,7 @@ from apps.accounts.services import AccountError
 from apps.places.services import validate_title
 from apps.planning.cost import calculate_cost
 
+from .invite_tokens import valid_invite_token
 from .models import Currency, Membership, Role, Status, Trip
 
 
@@ -182,8 +183,14 @@ def owner_invite_token(trip_id: UUID, user_id: UUID) -> str:
     return _require_owner(trip_id, user_id).trip.invite_token
 
 
+def _invitation_trips(token: str):
+    if not valid_invite_token(token):
+        raise _invitation_not_found()
+    return Trip.objects.filter(invite_token=token)
+
+
 def read_invitation(token: str, user_id: UUID | None = None) -> tuple[str, UUID | None]:
-    trips = Trip.objects.filter(invite_token=token)
+    trips = _invitation_trips(token)
     if user_id is not None:
         trips = trips.annotate(viewer_is_member=Exists(Membership.objects.filter(
             trip_id=OuterRef("id"), user_id=user_id, status=Status.ACTIVE,
@@ -203,7 +210,7 @@ def read_invitation(token: str, user_id: UUID | None = None) -> tuple[str, UUID 
 @transaction.atomic
 def join_invitation(token: str, user_id: UUID) -> dict:
     trip_id = (
-        Trip.objects.select_for_update().filter(invite_token=token)
+        _invitation_trips(token).select_for_update()
         .values_list("id", flat=True).first()
     )
     if trip_id is None:
