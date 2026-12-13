@@ -1,14 +1,14 @@
 {% extends "accounts/base.html" %}
 {% block title %}Мои поездки{% endblock %}
 {% block header_actions %}
-<div class="profile">
-    <span>{{ account.name }}</span>
-    <button type="button" data-logout="{% url 'account_logout' %}" data-entry="{% url 'account_entry' %}">Выйти</button>
-</div>
+{% include "accounts/profile.html" %}
 {% endblock %}
 {% block content %}
 <section data-trip-list="{% url 'trip_list_api' %}" data-entry="{% url 'account_entry' %}">
-    <h1>Мои поездки</h1>
+    <div class="trip-heading">
+        <h1>Мои поездки</h1>
+        <a class="primary-link" href="{% url 'trip_new' %}">Новая поездка</a>
+    </div>
     <p data-logout-error class="error" role="alert" hidden></p>
     <div class="card trip-state" aria-live="polite">
         <p data-trip-loading role="status">Загрузка поездок…</p>
@@ -18,5 +18,6 @@
             <button type="button" data-trip-retry>Повторить</button>
         </div>
     </div>
+    <ul class="trip-list" data-trip-items aria-label="Мои поездки" hidden></ul>
 </section>
 {% endblock %}

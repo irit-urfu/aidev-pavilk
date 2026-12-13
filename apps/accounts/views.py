@@ -1,11 +1,15 @@
 import json
 from functools import wraps
+from logging import getLogger
 
 from django.core.exceptions import RequestDataTooBig
 from django.http import HttpRequest, HttpResponse, JsonResponse
 from django.views.decorators.cache import never_cache
 
 from . import services
+
+
+logger = getLogger(__name__)
 
 
 def error_response(error: services.AccountError) -> JsonResponse:
@@ -15,21 +19,30 @@ def error_response(error: services.AccountError) -> JsonResponse:
     return JsonResponse({"error": payload}, status=error.status)
 
 
-def api_operation(method):
+def api_operation(*methods: str, handle_unexpected: bool = False):
     def decorate(view):
         @never_cache
         @wraps(view)
-        def operation(request: HttpRequest):
-            if request.method != method:
+        def operation(request: HttpRequest, *args, **kwargs):
+            if request.method not in methods:
                 response = error_response(
                     services.AccountError("METHOD_NOT_ALLOWED", "Метод недоступен", 405)
                 )
-                response["Allow"] = method
+                response["Allow"] = ", ".join(methods)
                 return response
             try:
-                return view(request)
+                return view(request, *args, **kwargs)
             except services.AccountError as error:
                 return error_response(error)
+            except Exception as error:
+                if not handle_unexpected:
+                    raise
+                logger.error("API operation failed [%s]", type(error).__name__)
+                if request.method == "GET":
+                    message = "Не удалось загрузить. Проверьте интернет"
+                else:
+                    message = "Не удалось сохранить действие. Проверьте интернет"
+                return error_response(services.AccountError("INTERNAL_ERROR", message, 500))
 
         return operation
 
@@ -79,13 +92,6 @@ def logout(request: HttpRequest) -> HttpResponse:
         raise services.AccountError("INVALID_INPUT", "Проверьте поля", 400)
     request.session.flush()
     return HttpResponse(status=204)
-
-
-@api_operation("GET")
-def trips(request: HttpRequest) -> JsonResponse:
-    services.require_user(request)
-    services.record_activity(request)
-    return JsonResponse({"trips": []})
 
 
 @never_cache

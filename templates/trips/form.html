@@ -1,0 +1,60 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}{% if trip_id %}Редактировать поездку{% else %}Новая поездка{% endif %}{% endblock %}
+{% block head %}<script src="{% static 'trips/form.js' %}" defer></script>{% endblock %}
+{% block header_actions %}{% include "accounts/profile.html" %}{% endblock %}
+{% block content %}
+<nav class="trip-back"><a href="{% url 'trip_list' %}">Мои поездки</a></nav>
+<section class="card">
+    <h1>{% if trip_id %}Редактировать поездку{% else %}Новая поездка{% endif %}</h1>
+    <p data-logout-error class="error" role="alert" hidden></p>
+    {% if error %}
+        <p class="error" role="alert">{{ error }}</p>
+    {% else %}
+        {% if trip_id %}
+            <p data-trip-loading role="status">Загрузка поездки…</p>
+            <div data-trip-load-error hidden>
+                <p class="error" role="alert">Не удалось загрузить. Проверьте интернет</p>
+                <button type="button" data-trip-retry>Повторить</button>
+            </div>
+        {% endif %}
+        <p data-trip-form-error class="error" role="alert" hidden></p>
+        <form action="{% if trip_id %}{% url 'trip_detail_api' trip_id %}{% else %}{% url 'trip_list_api' %}{% endif %}"
+              method="post" novalidate data-trip-form
+              data-method="{% if trip_id %}PATCH{% else %}POST{% endif %}"
+              data-list="{% url 'trip_list' %}" data-collection="{% url 'trip_list_api' %}"
+              data-entry="{% url 'account_entry' %}"{% if trip_id %} hidden{% endif %}>
+            <div class="field">
+                <label for="trip-title">Название</label>
+                <input id="trip-title" name="title" required data-character-limit="100" aria-describedby="trip-title-error">
+                <p id="trip-title-error" class="error" hidden></p>
+            </div>
+            <div class="trip-dates">
+                <div class="field">
+                    <label for="trip-start">Дата начала</label>
+                    <input id="trip-start" name="start_date" type="date" aria-describedby="trip-start-error">
+                    <p id="trip-start-error" class="error" hidden></p>
+                </div>
+                <div class="field">
+                    <label for="trip-end">Дата окончания</label>
+                    <input id="trip-end" name="end_date" type="date" aria-describedby="trip-end-error">
+                    <p id="trip-end-error" class="error" hidden></p>
+                </div>
+            </div>
+            <div class="field">
+                <label for="trip-destination">Направление</label>
+                <input id="trip-destination" name="destination" aria-describedby="trip-destination-error">
+                <p id="trip-destination-error" class="error" hidden></p>
+            </div>
+            <div class="field">
+                <label for="trip-currency">Валюта</label>
+                <select id="trip-currency" name="currency" aria-describedby="trip-currency-error">
+                    {% for code, symbol in currencies %}<option value="{{ code }}">{{ symbol }}</option>{% endfor %}
+                </select>
+                <p id="trip-currency-error" class="error" hidden></p>
+            </div>
+            <button class="primary" type="submit">Сохранить</button>
+        </form>
+    {% endif %}
+</section>
+{% endblock %}

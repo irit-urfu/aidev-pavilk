@@ -3,12 +3,16 @@
 const csrfToken = document.querySelector('meta[name="csrf-token"]').content;
 const saveError = "Не удалось сохранить действие. Проверьте интернет";
 
-function postJson(url, data) {
+function sendJson(url, method, data) {
     return fetch(url, {
-        method: "POST",
+        method,
         headers: {"Content-Type": "application/json", "X-CSRFToken": csrfToken},
         body: data === undefined ? undefined : JSON.stringify(data),
     });
+}
+
+function postJson(url, data) {
+    return sendJson(url, "POST", data);
 }
 
 function showMessage(element, message) {
@@ -93,13 +97,37 @@ if (form) {
 }
 
 const tripList = document.querySelector("[data-trip-list]");
+let refreshTripList;
 if (tripList) {
     const loading = tripList.querySelector("[data-trip-loading]");
     const empty = tripList.querySelector("[data-trip-empty]");
     const error = tripList.querySelector("[data-trip-error]");
+    const state = loading.parentElement;
+    const items = tripList.querySelector("[data-trip-items]");
     const signedOut = tripList.dataset.entry + "?reason=auth";
 
+    function tripItem(trip) {
+        const item = document.createElement("li");
+        item.className = "card";
+        const title = document.createElement(trip.role === "owner" ? "a" : "span");
+        if (trip.role === "owner") title.href = `/trips/${encodeURIComponent(trip.id)}/edit`;
+        title.textContent = trip.title;
+        const role = document.createElement("span");
+        role.className = "trip-role";
+        role.textContent = trip.role === "owner" ? "Владелец" : "Участник";
+        item.append(title, role);
+        const dates = [trip.start_date, trip.end_date].filter(Boolean);
+        if (dates.length) {
+            const period = document.createElement("p");
+            period.textContent = dates.map((date) => date.split("-").reverse().join(".")).join(" – ");
+            item.append(period);
+        }
+        return item;
+    }
+
     async function readTrips() {
+        state.hidden = false;
+        items.hidden = true;
         error.hidden = true;
         empty.hidden = true;
         loading.hidden = false;
@@ -112,6 +140,9 @@ if (tripList) {
             if (!response.ok) throw new Error("Server error");
             const {trips} = await response.json();
             empty.hidden = trips.length !== 0;
+            items.replaceChildren(...trips.map(tripItem));
+            state.hidden = trips.length !== 0;
+            items.hidden = trips.length === 0;
         } catch {
             error.hidden = false;
         } finally {
@@ -123,10 +154,13 @@ if (tripList) {
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) readTrips();
     });
+    refreshTripList = readTrips;
     readTrips();
+}
 
-    const logout = document.querySelector("[data-logout]");
-    const logoutError = tripList.querySelector("[data-logout-error]");
+const logout = document.querySelector("[data-logout]");
+if (logout) {
+    const logoutError = document.querySelector("[data-logout-error]");
     logout.addEventListener("click", async () => {
         logout.disabled = true;
         showMessage(logoutError, "");
@@ -137,7 +171,7 @@ if (tripList) {
         } catch {
             showMessage(logoutError, saveError);
             logout.disabled = false;
-            await readTrips();
+            await refreshTripList?.();
         }
     });
 }
