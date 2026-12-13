@@ -126,7 +126,9 @@ if (workspace) {
         heading.querySelector("[data-trip-title]").textContent = trip.title;
         const dates = [trip.start_date, trip.end_date].filter(Boolean).map(date).join(" – ");
         heading.querySelector("[data-trip-summary]").textContent = [dates, trip.destination].filter(Boolean).join(" · ");
-        heading.querySelector("[data-workspace-fixed]").hidden = !trip.is_fixed;
+        const fixation = heading.querySelector("[data-workspace-fixed]");
+        fixation.textContent = trip.is_fixed ? "Список зафиксирован" : "Список не зафиксирован";
+        fixation.classList.toggle("notice", trip.is_fixed);
         const tab = ["start", "results", "polls"].includes(screen) ? "polls" : screen === "cost" ? "cost" : "places";
         heading.querySelector(`[data-workspace-tab="${tab}"]`).setAttribute("aria-current", "page");
     }
@@ -159,7 +161,8 @@ if (workspace) {
         const place = await request(path);
         const card = panel(link("К местам", base), item("h2", place.title));
         if (place.description) card.append(item("p", place.description, {class: "workspace-description"}));
-        card.append(item("p", price(place)), item("p", "Добавил(а): " + place.author_name));
+        if (place.price !== null) card.append(item("p", price(place)));
+        card.append(item("p", "Добавил(а): " + place.author_name));
         card.append(item("p", date(place.created_at.slice(0, 10))));
         if (place.can_edit) {
             card.append(row(link("Изменить", page("edit-place", place.id)), button("Удалить", () => {

@@ -15,7 +15,7 @@
         <header class="card workspace-heading" data-workspace-header>
             <h1 data-trip-title>{{ trip.title }}</h1>
             <p data-trip-summary></p>
-            <p class="notice" data-workspace-fixed{% if not trip.is_fixed %} hidden{% endif %}>Список зафиксирован</p>
+            <p{% if trip.is_fixed %} class="notice"{% endif %} data-workspace-fixed>{% if trip.is_fixed %}Список зафиксирован{% else %}Список не зафиксирован{% endif %}</p>
             {% include "trips/tabs.html" %}
         </header>
         <p class="error" data-workspace-alert role="alert" hidden></p>
