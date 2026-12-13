@@ -45,7 +45,23 @@ async function run(engine, options, name, origin) {
         const owner = await page();
         await owner.goto(origin + "/?mode=register");
         await signup(owner, "Анна");
-        await link(owner, "Новая поездка").click();
+        const newTripPath = await link(owner, "Новая поездка").getAttribute("href");
+        let releaseFormScript;
+        const scriptHeld = new Promise(resolve => { releaseFormScript = resolve; });
+        await owner.route("**/static/trips/form.js", async route => {
+            await scriptHeld;
+            await route.continue();
+        });
+        try {
+            await owner.goto(new URL(newTripPath, origin).href, {waitUntil: "commit"});
+            const save = button(owner, "Сохранить");
+            await save.waitFor({state: "visible"});
+            assert.equal(await save.isDisabled(), true, "TRIP_SUBMIT_MUST_WAIT_FOR_JS");
+        } finally {
+            releaseFormScript();
+        }
+        await owner.waitForLoadState("domcontentloaded");
+        await owner.unroute("**/static/trips/form.js");
         await owner.getByLabel("Название").fill("Казань");
         await owner.getByLabel("Дата начала").fill("2026-12-01");
         await owner.getByLabel("Дата окончания").fill("2026-12-05");
