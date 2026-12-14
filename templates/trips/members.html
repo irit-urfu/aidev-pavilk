@@ -1,0 +1,55 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}Участники{% endblock %}
+{% block head %}{% if trip %}<script src="{% static 'trips/members.js' %}" defer></script>{% endif %}{% endblock %}
+{% block header_actions %}{% include "accounts/profile.html" %}{% endblock %}
+{% block content %}
+<nav class="trip-back"><a href="{% url 'trip_list' %}">Мои поездки</a></nav>
+<p data-logout-error class="error" role="alert" hidden></p>
+{% if error %}
+    <section class="card"><h1>{{ error }}</h1></section>
+{% else %}
+    <section class="card"
+             data-members data-api="{% url 'trip_members_api' trip_id %}"
+             data-trip-list-url="{% url 'trip_list' %}" data-entry="{% url 'account_entry' %}"
+             data-trip-title="{{ trip.title }}" data-role="{{ trip.role }}"
+             {% if trip.role == "owner" %}data-invitation-url="{% url 'trip_invitation_api' trip_id %}"{% else %}
+             data-leave-url="{% url 'trip_leave_api' trip_id %}"{% endif %}>
+        <div data-members-heading>
+            <div class="trip-heading">
+                <div><h1>{{ trip.title }}</h1><p>{% if trip.start_date %}{{ trip.start_date|date:"d.m.Y" }}{% endif %}{% if trip.start_date and trip.end_date %} – {% endif %}{% if trip.end_date %}{{ trip.end_date|date:"d.m.Y" }}{% endif %}</p></div>
+                {% if trip.role == "owner" %}<a href="{% url 'trip_edit' trip_id %}">Редактировать поездку</a>{% endif %}
+            </div>
+            {% if trip.destination %}<p>{{ trip.destination }}</p>{% endif %}
+            {% include "trips/tabs.html" with member_tab=True %}
+        </div>
+        <h2>Участники</h2>
+        <div class="loading-bars" data-members-loading role="status">
+            <span class="visually-hidden">Загрузка участников…</span>
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </div>
+        <div data-members-load-error hidden>
+            <p class="error" data-members-load-message role="alert"></p>
+            <button type="button" data-members-retry>Повторить</button>
+        </div>
+        <ul class="member-list" data-members-list aria-label="Участники" hidden></ul>
+        <div class="trip-actions" data-members-actions hidden>
+            {% if trip.role == "owner" %}
+                <button class="primary" type="button" data-copy-invitation>Скопировать ссылку</button>
+                <p data-copy-message role="status" hidden></p>
+            {% else %}
+                <button type="button" data-leave>Выйти из поездки</button>
+            {% endif %}
+        </div>
+        {% if trip.role == "owner" %}<p class="member-hint" data-member-hint hidden>Пока вы одни — пригласите друзей</p>{% endif %}
+        <dialog class="card" data-member-dialog aria-labelledby="member-dialog-title">
+            <h2 id="member-dialog-title" data-member-dialog-title></h2>
+            <p data-member-dialog-error class="error" role="alert" hidden></p>
+            <div class="trip-actions">
+                <button type="button" data-member-cancel>Отмена</button>
+                <button class="primary" type="button" data-member-confirm></button>
+            </div>
+        </dialog>
+    </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,6 @@
+<nav class="trip-actions workspace-tabs" aria-label="Разделы поездки">
+    <a data-workspace-tab="places" href="{% url 'trip_workspace' trip_id %}">Места</a>
+    <a data-workspace-tab="polls" href="{% url 'trip_workspace' trip_id %}?view=polls">Голосование</a>
+    <a data-workspace-tab="cost" href="{% url 'trip_workspace' trip_id %}?view=cost">Стоимость</a>
+    <a href="{% url 'trip_members' trip_id %}"{% if member_tab %} aria-current="page"{% endif %}>Участники</a>
+</nav>
