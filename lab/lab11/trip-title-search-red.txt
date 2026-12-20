@@ -1,0 +1,60 @@
+✖ поиск по части названия игнорирует регистр и пробелы без повторного запроса (41.60425ms)
+✖ очистка и запрос только из пробелов возвращают исходный порядок (9.372084ms)
+✖ отсутствие совпадений показывает отдельное сообщение (5.889083ms)
+✔ пустой исходный список сохраняет прежнее состояние (5.310917ms)
+✔ после ошибки загрузки можно повторить запрос и получить поездки (5.729625ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 2
+ℹ fail 3
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 668.900416
+
+✖ failing tests:
+
+test at tests/accounts/trip-title-search.test.cjs:60:1
+✖ поиск по части названия игнорирует регистр и пробелы без повторного запроса (41.60425ms)
+  AssertionError [ERR_ASSERTION]: На странице «Мои поездки» доступно поле «Поиск по названию»
+      at Object.enter (tests/accounts/trip-title-search.test.cjs:51:20)
+      at TestContext.<anonymous> (tests/accounts/trip-title-search.test.cjs:63:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async startSubtestAfterBootstrap (node:internal/test_runner/harness:387:3) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/accounts/trip-title-search.test.cjs:69:1
+✖ очистка и запрос только из пробелов возвращают исходный порядок (9.372084ms)
+  AssertionError [ERR_ASSERTION]: На странице «Мои поездки» доступно поле «Поиск по названию»
+      at Object.enter (tests/accounts/trip-title-search.test.cjs:51:20)
+      at TestContext.<anonymous> (tests/accounts/trip-title-search.test.cjs:72:14)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
+
+test at tests/accounts/trip-title-search.test.cjs:81:1
+✖ отсутствие совпадений показывает отдельное сообщение (5.889083ms)
+  AssertionError [ERR_ASSERTION]: На странице «Мои поездки» доступно поле «Поиск по названию»
+      at Object.enter (tests/accounts/trip-title-search.test.cjs:51:20)
+      at TestContext.<anonymous> (tests/accounts/trip-title-search.test.cjs:83:10)
+      at async Test.run (node:internal/test_runner/test:1389:7)
+      at async Test.processPendingSubtests (node:internal/test_runner/test:960:7) {
+    generatedMessage: false,
+    code: 'ERR_ASSERTION',
+    actual: undefined,
+    expected: true,
+    operator: '==',
+    diff: 'simple'
+  }
