@@ -13,12 +13,17 @@
         <p class="error trip-notice" role="status">Не удалось сохранить действие. Проверьте интернет</p>
     {% endif %}
     <p data-logout-error class="error" role="alert" hidden></p>
+    <div class="field trip-search" data-trip-search hidden>
+        <label for="trip-title-search">Поиск по названию</label>
+        <input id="trip-title-search" type="search" autocomplete="off">
+    </div>
     <div class="card trip-state" aria-live="polite">
         <div data-trip-loading class="loading-bars" role="status">
             <span class="visually-hidden">Загрузка поездок…</span>
             <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
         </div>
         <p data-trip-empty hidden>У вас пока нет поездок</p>
+        <p data-trip-no-match hidden>По вашему запросу ничего не найдено</p>
         <div data-trip-error hidden>
             <p class="error">Не удалось загрузить. Проверьте интернет</p>
             <button type="button" data-trip-retry>Повторить</button>

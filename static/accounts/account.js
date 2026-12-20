@@ -104,6 +104,9 @@ if (tripList) {
     const error = tripList.querySelector("[data-trip-error]");
     const state = loading.parentElement;
     const items = tripList.querySelector("[data-trip-items]");
+    const search = tripList.querySelector("[data-trip-search]");
+    const searchInput = search.querySelector("input");
+    const noMatch = tripList.querySelector("[data-trip-no-match]");
     const signedOut = tripList.dataset.entry + "?reason=auth";
 
     function tripItem(trip) {
@@ -127,11 +130,26 @@ if (tripList) {
         return item;
     }
 
+    let trips = [];
+
+    function renderTrips() {
+        const query = searchInput.value.trim().toLowerCase();
+        const matches = trips.filter(trip => trip.title.toLowerCase().includes(query));
+        items.replaceChildren(...matches.map(tripItem));
+        empty.hidden = trips.length !== 0;
+        noMatch.hidden = trips.length === 0 || matches.length !== 0;
+        state.hidden = matches.length !== 0;
+        items.hidden = matches.length === 0;
+        search.hidden = trips.length === 0;
+    }
+
     async function readTrips() {
         state.hidden = false;
         items.hidden = true;
         error.hidden = true;
         empty.hidden = true;
+        noMatch.hidden = true;
+        search.hidden = true;
         loading.hidden = false;
         try {
             const response = await fetch(tripList.dataset.tripList);
@@ -140,11 +158,9 @@ if (tripList) {
                 return;
             }
             if (!response.ok) throw new Error("Server error");
-            const {trips} = await response.json();
-            empty.hidden = trips.length !== 0;
-            items.replaceChildren(...trips.map(tripItem));
-            state.hidden = trips.length !== 0;
-            items.hidden = trips.length === 0;
+            const data = await response.json();
+            trips = data.trips;
+            renderTrips();
         } catch {
             error.hidden = false;
         } finally {
@@ -152,6 +168,7 @@ if (tripList) {
         }
     }
 
+    searchInput.addEventListener("input", renderTrips);
     tripList.querySelector("[data-trip-retry]").addEventListener("click", readTrips);
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) readTrips();
