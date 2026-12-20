@@ -126,6 +126,7 @@ button:disabled { opacity: .75; cursor: wait; }
 .notice { padding: 8px 10px; background: var(--highlight); border-radius: 8px; }
 .profile { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .profile span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.trip-search { margin-bottom: 12px; }
 .trip-state button { margin-top: 12px; }
 .trip-heading { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
 .trip-heading h1 { margin: 0; }

@@ -1,0 +1,25 @@
+✔ поиск по части названия игнорирует регистр и пробелы без повторного запроса (46.050083ms)
+✔ очистка и запрос только из пробелов возвращают исходный порядок (9.60775ms)
+✔ отсутствие совпадений показывает отдельное сообщение (6.879292ms)
+✔ пустой исходный список сохраняет прежнее состояние (5.490875ms)
+✔ после ошибки загрузки можно повторить запрос и получить поездки (5.910625ms)
+ℹ tests 5
+ℹ suites 0
+ℹ pass 5
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 542.270459
+test_recalculates_after_participant_leaves (tests.planning.test_cost.CalculateCostTests.test_recalculates_after_participant_leaves) ... ok
+test_recalculates_after_place_is_added (tests.planning.test_cost.CalculateCostTests.test_recalculates_after_place_is_added) ... ok
+test_recalculates_after_price_changes (tests.planning.test_cost.CalculateCostTests.test_recalculates_after_price_changes) ... ok
+test_supports_maximum_price_places_and_participants (tests.planning.test_cost.CalculateCostTests.test_supports_maximum_price_places_and_participants) ... ok
+test_without_fixation_includes_all_places (tests.planning.test_cost.CalculateCostTests.test_without_fixation_includes_all_places) ... ok
+test_zero_price_is_set_and_unselected_unpriced_place_is_excluded (tests.planning.test_cost.CalculateCostTests.test_zero_price_is_set_and_unselected_unpriced_place_is_excluded) ... ok
+
+----------------------------------------------------------------------
+Ran 84 tests in 5.357s
+
+OK
+Destroying test database for alias 'default' ('test_pavilk_lab11_local_20261220_17635')...
