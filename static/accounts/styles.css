@@ -140,6 +140,7 @@ button:disabled { opacity: .75; cursor: wait; }
     font-weight: 650;
     text-decoration: none;
 }
+.trip-search { margin-bottom: 12px; }
 .trip-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
 .trip-list li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; }
 .trip-list li a { overflow-wrap: anywhere; font-weight: 650; }
