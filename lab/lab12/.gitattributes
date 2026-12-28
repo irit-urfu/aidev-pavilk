@@ -1,1 +1,2 @@
 check-trip-search.cjs text eol=lf
+check-trip-search-unicode.cjs text eol=lf
