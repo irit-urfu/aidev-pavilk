@@ -133,10 +133,11 @@ if (tripList) {
     }
 
     function filterTrips(announce = false) {
-        const query = search.value.trim().toLowerCase();
+        const query = search.value.trim().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const pattern = new RegExp(query, "iu");
         let visibleCount = 0;
         for (const {title, card} of tripCards) {
-            const matches = title.includes(query);
+            const matches = pattern.test(title);
             card.hidden = !matches;
             if (matches) visibleCount++;
         }
@@ -163,7 +164,7 @@ if (tripList) {
             }
             if (!response.ok) throw new Error("Server error");
             const {trips} = await response.json();
-            tripCards = trips.map((trip) => ({title: trip.title.toLowerCase(), card: tripItem(trip)}));
+            tripCards = trips.map((trip) => ({title: trip.title, card: tripItem(trip)}));
             items.replaceChildren(...tripCards.map(({card}) => card));
             const hasTrips = tripCards.length !== 0;
             empty.hidden = hasTrips;
