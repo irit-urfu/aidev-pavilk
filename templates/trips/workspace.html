@@ -1,0 +1,30 @@
+{% extends "accounts/base.html" %}
+{% load static %}
+{% block title %}{% if trip %}{{ trip.title }}{% else %}Поездка{% endif %}{% endblock %}
+{% block head %}{% if trip %}<script src="{% static 'trips/workspace.js' %}" defer></script>{% endif %}{% endblock %}
+{% block header_actions %}{% include "accounts/profile.html" %}{% endblock %}
+{% block content %}
+<nav class="trip-back"><a href="{% url 'trip_list' %}">Мои поездки</a></nav>
+<p data-logout-error class="error" role="alert" hidden></p>
+{% if error %}
+    <section class="card"><h1>{{ error }}</h1><a href="{% url 'trip_list' %}">К моим поездкам</a></section>
+{% else %}
+    <section data-workspace data-api="{% url 'trip_detail_api' trip_id %}" data-base="{% url 'trip_workspace' trip_id %}"
+             data-list="{% url 'trip_list' %}" data-edit="{% url 'trip_edit' trip_id %}"
+             data-entry="{% url 'account_entry' %}" data-role="{{ trip.role }}">
+        <header class="card workspace-heading" data-workspace-header>
+            <h1 data-trip-title>{{ trip.title }}</h1>
+            <p data-trip-summary></p>
+            <p{% if trip.is_fixed %} class="notice"{% endif %} data-workspace-fixed>{% if trip.is_fixed %}Список зафиксирован{% else %}Список не зафиксирован{% endif %}</p>
+            {% include "trips/tabs.html" %}
+        </header>
+        <p class="error" data-workspace-alert role="alert" hidden></p>
+        <button type="button" data-workspace-retry hidden>Повторить</button>
+        <div class="card loading-bars" data-workspace-loading role="status">
+            <span class="visually-hidden">Загрузка…</span>
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </div>
+        <div data-workspace-content></div>
+    </section>
+{% endif %}
+{% endblock %}

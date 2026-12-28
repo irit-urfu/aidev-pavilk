@@ -1,0 +1,29 @@
+{% extends "accounts/base.html" %}
+{% block title %}Мои поездки{% endblock %}
+{% block header_actions %}
+{% include "accounts/profile.html" %}
+{% endblock %}
+{% block content %}
+<section data-trip-list="{% url 'trip_list_api' %}" data-entry="{% url 'account_entry' %}">
+    <div class="trip-heading">
+        <h1>Мои поездки</h1>
+        <a class="primary-link" href="{% url 'trip_new' %}">Новая поездка</a>
+    </div>
+    {% if check_save %}
+        <p class="error trip-notice" role="status">Не удалось сохранить действие. Проверьте интернет</p>
+    {% endif %}
+    <p data-logout-error class="error" role="alert" hidden></p>
+    <div class="card trip-state" aria-live="polite">
+        <div data-trip-loading class="loading-bars" role="status">
+            <span class="visually-hidden">Загрузка поездок…</span>
+            <span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span>
+        </div>
+        <p data-trip-empty hidden>У вас пока нет поездок</p>
+        <div data-trip-error hidden>
+            <p class="error">Не удалось загрузить. Проверьте интернет</p>
+            <button type="button" data-trip-retry>Повторить</button>
+        </div>
+    </div>
+    <ul class="trip-list" data-trip-items aria-label="Мои поездки" hidden></ul>
+</section>
+{% endblock %}
