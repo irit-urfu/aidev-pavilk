@@ -24,6 +24,12 @@
             <button type="button" data-trip-retry>Повторить</button>
         </div>
     </div>
+    <div class="field trip-search" data-trip-search hidden>
+        <label for="trip-search">Поиск по названию</label>
+        <input id="trip-search" type="search" autocomplete="off">
+        <p data-trip-no-results hidden>По вашему запросу ничего не найдено</p>
+    </div>
+    <p class="visually-hidden" data-trip-search-status role="status"></p>
     <ul class="trip-list" data-trip-items aria-label="Мои поездки" hidden></ul>
 </section>
 {% endblock %}

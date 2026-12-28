@@ -104,7 +104,12 @@ if (tripList) {
     const error = tripList.querySelector("[data-trip-error]");
     const state = loading.parentElement;
     const items = tripList.querySelector("[data-trip-items]");
+    const searchPanel = tripList.querySelector("[data-trip-search]");
+    const search = searchPanel.querySelector("input");
+    const noResults = searchPanel.querySelector("[data-trip-no-results]");
+    const searchStatus = tripList.querySelector("[data-trip-search-status]");
     const signedOut = tripList.dataset.entry + "?reason=auth";
+    let tripCards = [];
 
     function tripItem(trip) {
         const item = document.createElement("li");
@@ -127,9 +132,26 @@ if (tripList) {
         return item;
     }
 
+    function filterTrips(announce = false) {
+        const query = search.value.trim().toLowerCase();
+        let visibleCount = 0;
+        for (const {title, card} of tripCards) {
+            const matches = title.includes(query);
+            card.hidden = !matches;
+            if (matches) visibleCount++;
+        }
+        items.hidden = visibleCount === 0;
+        noResults.hidden = visibleCount !== 0 || searchPanel.hidden;
+        if (announce) {
+            searchStatus.textContent = `Найдено поездок: ${visibleCount}`;
+        }
+    }
+
     async function readTrips() {
         state.hidden = false;
         items.hidden = true;
+        searchPanel.hidden = true;
+        searchStatus.textContent = "";
         error.hidden = true;
         empty.hidden = true;
         loading.hidden = false;
@@ -141,10 +163,13 @@ if (tripList) {
             }
             if (!response.ok) throw new Error("Server error");
             const {trips} = await response.json();
-            empty.hidden = trips.length !== 0;
-            items.replaceChildren(...trips.map(tripItem));
-            state.hidden = trips.length !== 0;
-            items.hidden = trips.length === 0;
+            tripCards = trips.map((trip) => ({title: trip.title.toLowerCase(), card: tripItem(trip)}));
+            items.replaceChildren(...tripCards.map(({card}) => card));
+            const hasTrips = tripCards.length !== 0;
+            empty.hidden = hasTrips;
+            state.hidden = hasTrips;
+            searchPanel.hidden = !hasTrips;
+            filterTrips();
         } catch {
             error.hidden = false;
         } finally {
@@ -152,6 +177,7 @@ if (tripList) {
         }
     }
 
+    search.addEventListener("input", () => filterTrips(true));
     tripList.querySelector("[data-trip-retry]").addEventListener("click", readTrips);
     window.addEventListener("pageshow", (event) => {
         if (event.persisted) readTrips();
